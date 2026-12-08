@@ -74,8 +74,9 @@ non gira dentro Expo Go.
 
 Il workflow **Build app** (scheda *Actions* → *Run workflow*, oppure un tag `v*`) compila:
 
-- **Android**: un APK installabile (`VibePlanner-android`), firmato con la chiave di prova. Con un tag
-  viene anche allegato alla release su GitHub, così si scarica direttamente dal telefono.
+- **Android**: un APK installabile (`VibePlanner-android`), firmato con la chiave di prova. Con un tag,
+  o spuntando *release* nell'avvio manuale, viene anche allegato a una release su GitHub: l'ultimo si
+  scarica direttamente dal telefono da `…/releases/latest/download/VibePlanner.apk`.
 - **iOS**: l'app per il simulatore (`VibePlanner-ios-simulator`). Per installarla su un iPhone e per
   pubblicarla serve l'Apple Developer Program: finché non c'è, il workflow verifica solo che compili.
 

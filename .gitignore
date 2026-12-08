@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+
+# generati da `expo prebuild`
+apps/mobile/android/
+apps/mobile/ios/
+
+# locali
+.env
+.env.*
+*.tsbuildinfo
+coverage/

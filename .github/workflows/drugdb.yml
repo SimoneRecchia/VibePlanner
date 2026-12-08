@@ -7,8 +7,7 @@ on:
   schedule:
     - cron: '17 3 * * 1'
   push:
-    # TEMPORANEO: il ramo di lavoro, per verificare lo scaricamento prima del merge.
-    branches: [main, 'claude/festive-hamilton-6xmft5']
+    branches: [main]
     paths:
       - tools/drugdb/**
       - modules/pills/src/logic/drugdb.ts

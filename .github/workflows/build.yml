@@ -11,8 +11,6 @@ on:
         options: [tutte, android, ios]
   push:
     tags: ['v*']
-    # TEMPORANEO: per verificare le build prima del merge.
-    branches: ['claude/festive-hamilton-6xmft5']
 
 concurrency:
   group: build-${{ github.ref }}
@@ -97,7 +95,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            | tee xcodebuild.log | grep -E "^(\*\*|error|warning: unable|❌)|error:|BUILD" || true
+            | tee xcodebuild.log | grep -E "^\*\* |(error|fatal error): " || true
           test -d build/Build/Products/Release-iphonesimulator/VibePlanner.app
       - name: Ultime righe del log se la build fallisce
         if: failure()

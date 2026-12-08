@@ -1,0 +1,25 @@
+{
+  "name": "vibeplanner",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "modules/*"
+  ],
+  "scripts": {
+    "start": "npm run start -w @vibeplanner/mobile",
+    "android": "npm run android -w @vibeplanner/mobile",
+    "ios": "npm run ios -w @vibeplanner/mobile",
+    "web": "npm run web -w @vibeplanner/mobile",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "drugdb": "tsx tools/drugdb/build.ts"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

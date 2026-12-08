@@ -1,0 +1,10 @@
+{
+  "plugins": [
+    "expo-sqlite",
+    "expo-localization",
+    "expo-widgets",
+    "expo-background-task",
+    "expo-web-browser",
+    "expo-secure-store"
+  ]
+}

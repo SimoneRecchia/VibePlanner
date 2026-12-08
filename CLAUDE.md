@@ -18,6 +18,9 @@ cancellare dati, rami o release, di riscrivere la storia di `main` e di usare se
 (build e simulatori cloud di Expo). Segreti e credenziali li inserisce il proprietario, mai in chat
 né nel repository.
 
+Le impostazioni di GitHub (regole dei rami, collaboratori, Actions) non si possono cambiare da una
+sessione: quelle previste sono descritte in `docs/regole-repository.md`.
+
 Il proprietario scrive in italiano: rispondi in italiano.
 
 ## Comandi

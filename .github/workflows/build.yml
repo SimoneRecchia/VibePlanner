@@ -1,0 +1,111 @@
+name: Build app
+
+# Solo compilazione: i controlli (tipi e test) girano sulle PR.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Cosa compilare
+        type: choice
+        default: tutte
+        options: [tutte, android, ios]
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Facoltative: finché non sono impostate, l'accesso con Google resta spento (vedi docs/google-drive.md).
+  EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+  EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+
+jobs:
+  android:
+    name: Android (APK)
+    if: inputs.platform != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci --no-audit --no-fund
+      - name: Genera il progetto Android
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Compila l'APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - name: Rinomina l'APK
+        run: mv apps/mobile/android/app/build/outputs/apk/release/app-release.apk VibePlanner.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VibePlanner-android
+          path: VibePlanner.apk
+          if-no-files-found: error
+      - name: Allega l'APK alla release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" VibePlanner.apk --clobber
+
+  ios:
+    name: iOS (simulatore)
+    if: inputs.platform != 'android'
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Usa l'Xcode più recente
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - run: npm ci --no-audit --no-fund
+      - name: Genera il progetto iOS
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios
+      # Senza Apple Developer Program si può compilare solo per il simulatore.
+      - name: Compila per il simulatore
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace VibePlanner.xcworkspace \
+            -scheme VibePlanner \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            | tee xcodebuild.log | grep -E "^\*\* |(error|fatal error): " || true
+          test -d build/Build/Products/Release-iphonesimulator/VibePlanner.app
+      - name: Ultime righe del log se la build fallisce
+        if: failure()
+        working-directory: apps/mobile/ios
+        run: tail -n 200 xcodebuild.log || true
+      - name: Comprimi l'app
+        working-directory: apps/mobile/ios/build/Build/Products/Release-iphonesimulator
+        run: ditto -c -k --sequesterRsrc --keepParent VibePlanner.app "$GITHUB_WORKSPACE/VibePlanner-ios-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VibePlanner-ios-simulator
+          path: VibePlanner-ios-simulator.zip
+          if-no-files-found: error

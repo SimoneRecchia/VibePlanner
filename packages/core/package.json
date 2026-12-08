@@ -1,0 +1,22 @@
+{
+  "name": "@vibeplanner/core",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "date-fns": "^4.4.0"
+  },
+  "peerDependencies": {
+    "@expo/vector-icons": "*",
+    "expo-camera": "*",
+    "expo-linking": "*",
+    "expo-localization": "*",
+    "expo-notifications": "*",
+    "expo-router": "*",
+    "expo-sqlite": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "*"
+  }
+}

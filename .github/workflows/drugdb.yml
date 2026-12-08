@@ -1,0 +1,55 @@
+name: Banca dati farmaci
+
+# Scarica gli open data AIFA e li pubblica, già spezzettati, sul ramo "drugdb":
+# l'app li legge da lì, senza bisogno di un server.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - tools/drugdb/**
+      - modules/pills/src/logic/drugdb.ts
+      - modules/pills/src/logic/package.ts
+      - .github/workflows/drugdb.yml
+
+concurrency:
+  group: drugdb
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Costruisci la banca dati
+        run: |
+          npm run drugdb -- "$RUNNER_TEMP/drugdb"
+          du -sh "$RUNNER_TEMP/drugdb"
+      - name: Pubblica sul ramo drugdb
+        # Si pubblica solo da main: su altri rami il workflow verifica soltanto che i dati si costruiscano.
+        if: github.ref_name == github.event.repository.default_branch
+        working-directory: ${{ runner.temp }}/drugdb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > README.md <<'TXT'
+          Dati sui farmaci usati da VibePlanner, generati da tools/drugdb.
+          Fonte: Agenzia Italiana del Farmaco (AIFA), open data, licenza CC-BY 4.0.
+          TXT
+          git init -q -b drugdb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Banca dati farmaci $(date -u +%F)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" drugdb

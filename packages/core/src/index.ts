@@ -1,7 +1,7 @@
 // API pubblica del core: è l'unica cosa che i moduli possono importare.
 export * from './types';
 export { Core, type CoreOptions, type LangPref, type Navigator, type Owned, type ToastMessage } from './core';
-export { CoreProvider } from './provider';
+export { CoreProvider, createAppCore } from './provider';
 export { useCollection, useCore, useCoreVersion, useLang, useModule, useSetting, useT } from './react';
 export * from './time';
 export * from './ui/components';

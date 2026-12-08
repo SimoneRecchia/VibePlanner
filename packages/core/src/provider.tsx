@@ -37,25 +37,27 @@ function deviceLang(): Lang {
   }
 }
 
+/** Crea il core dell'app con l'archivio e le notifiche del dispositivo. */
+export function createAppCore(modules: ModuleDefinition[]): Core {
+  return new Core({
+    backend: createBackend(),
+    notifications: createNotificationPlatform(),
+    modules,
+    deviceLang: deviceLang(),
+  });
+}
+
 /**
- * Avvia il core con i moduli del catalogo e lo rende disponibile alle schermate.
+ * Avvia il core e lo rende disponibile alle schermate.
  * `onReady` è il punto in cui l'app collega ciò che il core non conosce (widget, login Google…).
  */
 export function CoreProvider(props: {
-  modules: ModuleDefinition[];
+  core: Core;
   onReady?: (core: Core) => void;
   fallback?: ReactNode;
   children: ReactNode;
 }) {
-  const [core] = useState(
-    () =>
-      new Core({
-        backend: createBackend(),
-        notifications: createNotificationPlatform(),
-        modules: props.modules,
-        deviceLang: deviceLang(),
-      }),
-  );
+  const { core } = props;
   const [ready, setReady] = useState(core.started);
 
   useEffect(() => {

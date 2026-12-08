@@ -4,6 +4,7 @@ export const coreTranslations: Translations = {
   it: {
     common: { done: 'Fatto', add: 'Aggiungi', ok: 'OK', cancel: 'Annulla', save: 'Salva', delete: 'Elimina', undo: 'Annulla' },
     tabs: { now: 'Adesso', list: 'Lista', calendar: 'Calendario', modules: 'Moduli' },
+    widgets: { levels: 'Scorte', levelsEmpty: 'Nessuna scorta da tenere d’occhio.' },
     now: {
       title: 'Adesso',
       focus: 'Da fare adesso',
@@ -120,6 +121,7 @@ export const coreTranslations: Translations = {
   en: {
     common: { done: 'Done', add: 'Add', ok: 'OK', cancel: 'Cancel', save: 'Save', delete: 'Delete', undo: 'Undo' },
     tabs: { now: 'Now', list: 'List', calendar: 'Calendar', modules: 'Modules' },
+    widgets: { levels: 'Stock', levelsEmpty: 'No stock to keep an eye on.' },
     now: {
       title: 'Now',
       focus: 'Do now',

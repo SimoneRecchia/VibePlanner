@@ -17,6 +17,7 @@
     "drugdb": "tsx tools/drugdb/build.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "@types/react": "~19.3.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",

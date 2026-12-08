@@ -1,0 +1,31 @@
+name: Aggiornamento OTA
+
+# Pubblica il codice JavaScript (core e moduli) alle app già installate, senza passare dagli store.
+# Serve il segreto EXPO_TOKEN. Se cambia il codice nativo va fatta una nuova build.
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Cosa cambia
+        required: true
+        type: string
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+      UPDATE_MESSAGE: ${{ inputs.message }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Pubblica
+        working-directory: apps/mobile
+        run: npx --yes eas-cli@latest update --branch production --message "$UPDATE_MESSAGE" --non-interactive

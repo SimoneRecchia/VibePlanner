@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { BadgeView, Button, Card, Choice, EmptyState, Field, Input, Row, Screen, Txt, useCollection, useModule, useTheme, type ModuleScreen } from '@vibeplanner/core';
 
 import { pillsApi } from '../api';
+import { packagingDetail, shortDetail } from '../logic/drugdb';
 import { addToExisting, createFromScan, defaultUnits, formatExpiry, parseExpiry, resolveScan, titleCase, type ScanResolution } from '../scan';
 import { NumberInput, toNumber } from './parts';
 
@@ -81,7 +82,7 @@ export const ScanScreen: ModuleScreen = ({ params }) => {
         <Card accent={theme.colors.success} testID="scan-found">
           <Txt variant="label">{ctx.t(res.existing ? 'scan.known' : 'scan.found')}</Txt>
           <Txt variant="h2">{titleCase(res.pkg.name)}</Txt>
-          <Txt variant="small">{res.pkg.description}</Txt>
+          <Txt variant="small">{[shortDetail(res.pkg.description), packagingDetail(res.pkg.description)].filter(Boolean).join(' · ')}</Txt>
           {res.pkg.ingredient ? (
             <Txt variant="small" muted>
               {titleCase(res.pkg.ingredient)} · {res.pkg.holder}

@@ -4,7 +4,7 @@ export const translations: Translations = {
   it: {
     name: 'Impegni',
     description: 'Metti dentro tutto quello che devi fare: l’app ti dice da cosa partire e ti aiuta a non rimandare.',
-    list: { title: 'Impegni', quickAdd: 'Nuovo impegno… (es. “Bollo auto venerdì !”)', empty: 'Nessun impegno: aggiungine uno qui sopra' },
+    list: { title: 'Impegni', quickAdd: 'Nuovo impegno… (es. “Bollo auto venerdì 30m !”)', empty: 'Nessun impegno: aggiungine uno qui sopra' },
     sections: {
       overdue: 'In ritardo',
       today: 'Oggi',
@@ -51,7 +51,7 @@ export const translations: Translations = {
       titlePlaceholder: 'Es. Prenotare il dentista',
       notes: 'Note',
       due: 'Scadenza',
-      dueTime: 'Ora (facoltativa)',
+      dueTime: 'Ora',
       start: 'Non prima di',
       startHint: 'Finché non arriva quel giorno l’impegno resta nascosto.',
       planned: 'Quando lo faccio',
@@ -189,7 +189,7 @@ export const translations: Translations = {
   en: {
     name: 'Tasks',
     description: 'Put in everything you have to do: the app tells you where to start and helps you stop putting things off.',
-    list: { title: 'Tasks', quickAdd: 'New task… (e.g. “Car tax friday !”)', empty: 'No tasks: add one above' },
+    list: { title: 'Tasks', quickAdd: 'New task… (e.g. “Car tax friday 30m !”)', empty: 'No tasks: add one above' },
     sections: {
       overdue: 'Overdue',
       today: 'Today',
@@ -236,7 +236,7 @@ export const translations: Translations = {
       titlePlaceholder: 'E.g. Book the dentist',
       notes: 'Notes',
       due: 'Deadline',
-      dueTime: 'Time (optional)',
+      dueTime: 'Time',
       start: 'Not before',
       startHint: 'The task stays hidden until that day.',
       planned: 'When I will do it',

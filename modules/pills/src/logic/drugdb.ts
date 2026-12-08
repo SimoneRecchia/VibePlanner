@@ -168,12 +168,28 @@ export function leafletUrl(holderCode: string, aic: string, kind: 'FI' | 'RCP' =
   return `https://api.aifa.gov.it/aifa-bdf-eif-be/1.0.0/organizzazione/${Number(holderCode)}/farmaci/${Number(drugCode(aic))}/stampati?ts=${kind}`;
 }
 
-/** Testo breve da mostrare sotto al nome: "20 mg compresse gastroresistenti". */
+const DETAIL_SPLIT = /\s*[-–>]\s+|\s+-\s*|-\s+/;
+const lowerUnits = (text: string) => text.toLowerCase();
+
+function splitDescription(description: string): { head: string; rest: string } {
+  // "500 MG COMPRESSE-10 COMPRESSE": il trattino senza spazi separa comunque forma e confezione.
+  const spaced = description.replace(/([A-Za-z)])-(\d)/, '$1- $2');
+  const match = DETAIL_SPLIT.exec(spaced);
+  const clean = (text: string) => text.replace(/^[<"?\s-]+|[>"?\s-]+$/g, '').trim();
+  if (!match) return { head: clean(spaced), rest: '' };
+  return { head: clean(spaced.slice(0, match.index)), rest: clean(spaced.slice(match.index + match[0].length)) };
+}
+
+/** Testo breve da mostrare sotto al nome: "1000 MG COMPRESSE- 16 COMPRESSE IN BLISTER" → "1000 mg compresse". */
 export function shortDetail(description: string): string {
-  const head = description.split(/\s*[-–>]\s+|\s+-\s*|-\s+/)[0] ?? description;
-  const text = head.replace(/^[<"?\s]+|[>"?\s]+$/g, '').trim();
-  const out = text.length >= 3 && text.length <= 70 ? text : description.slice(0, 70);
-  return out.toLowerCase().replace(/\b(mg|mcg|ml|g|ui|u\.i\.)\b/gi, (m) => m.toLowerCase());
+  const { head } = splitDescription(description);
+  return lowerUnits(head.length >= 3 && head.length <= 70 ? head : description.slice(0, 70));
+}
+
+/** Il resto della descrizione ("16 compresse in blister"), per distinguere le confezioni. */
+export function packagingDetail(description: string): string {
+  const { head, rest } = splitDescription(description);
+  return head.length >= 3 && head.length <= 70 ? lowerUnits(rest) : '';
 }
 
 /** Ricerca per nome: prima chi inizia con il testo, poi chi lo contiene. */

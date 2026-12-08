@@ -115,8 +115,10 @@ export function forecast(
   if (med.schedule.kind === 'asNeeded') {
     if (rate > 0) runOutAt = now + (stock / rate) * DAY_MS;
     else {
-      // Consumo sconosciuto: ci si regola sulla scorta rimasta.
-      const low = Math.max(2, Math.ceil((med.packageSize ?? 0) * 0.2));
+      // Consumo sconosciuto: ci si regola sulla scorta rimasta (un quinto della confezione).
+      // Chi conta poche unità intere (un flacone, due tubetti) viene avvisato solo quando finiscono.
+      const full = med.packageSize ?? med.stock;
+      const low = full > 5 ? Math.max(2, Math.ceil(full * 0.2)) : 0;
       return { ...base, status: stock <= 0 ? 'out' : stock <= low ? 'soon' : 'ok' };
     }
   } else {

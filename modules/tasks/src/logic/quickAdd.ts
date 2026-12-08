@@ -1,11 +1,25 @@
 import { addDaysKey, toDateKey, type DateKey } from '@vibeplanner/core';
 
-import type { Priority } from './types';
+import type { Duration, Priority } from './types';
 
 export interface QuickAdd {
   title: string;
   due?: DateKey;
   priority?: Priority;
+  duration?: Duration;
+}
+
+/** "10m", "45min", "2h", "1,5h" → la taglia più vicina. */
+function parseDuration(word: string): Duration | undefined {
+  const match = /^(\d+(?:[.,]\d+)?)(m|min|h)$/.exec(word);
+  if (!match) return undefined;
+  const minutes = Number(match[1].replace(',', '.')) * (match[2] === 'h' ? 60 : 1);
+  if (!(minutes > 0)) return undefined;
+  if (minutes <= 10) return 'xs';
+  if (minutes <= 60) return 's';
+  if (minutes <= 180) return 'm';
+  if (minutes <= 480) return 'l';
+  return 'xl';
 }
 
 // Indice = Date.getDay() (0 = domenica).
@@ -21,14 +35,16 @@ const WEEKDAYS: string[][] = [
 const FILLERS = new Set(['entro', 'per', 'by', 'on', 'il']);
 
 /**
- * Capisce le date scritte al volo: "Chiamare il medico domani", "Relazione entro venerdì !",
- * "Bollo 15/1". Un punto esclamativo isolato (o alla fine) segna la priorità alta.
+ * Capisce le date scritte al volo: "Chiamare il medico domani", "Relazione entro venerdì 2h !",
+ * "Bollo 15/1". Un punto esclamativo isolato (o alla fine) segna la priorità alta, "10m" o "2h"
+ * la durata.
  */
 export function parseQuickAdd(text: string, now: number): QuickAdd {
   const today = toDateKey(now);
   const words = text.trim().split(/\s+/);
   let due: DateKey | undefined;
   let priority: Priority | undefined;
+  let duration: Duration | undefined;
   const kept: string[] = [];
 
   const drop = () => {
@@ -47,6 +63,10 @@ export function parseQuickAdd(text: string, now: number): QuickAdd {
       w = w.replace(/!+$/, '');
     }
     const lower = w.toLowerCase().replace(/[.,;]$/, '');
+    if (!duration && kept.length > 0) {
+      duration = parseDuration(lower);
+      if (duration) continue;
+    }
     if (!due) {
       if (lower === 'oggi' || lower === 'today') {
         due = today;
@@ -85,5 +105,5 @@ export function parseQuickAdd(text: string, now: number): QuickAdd {
   }
   const title = kept.join(' ').trim();
   // Se togliendo le parole non resta un titolo, teniamo il testo com'era.
-  return title ? { title, due, priority } : { title: text.trim() };
+  return title ? { title, due, priority, duration } : { title: text.trim() };
 }

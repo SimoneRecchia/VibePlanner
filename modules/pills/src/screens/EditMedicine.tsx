@@ -29,7 +29,7 @@ import {
 } from '@vibeplanner/core';
 
 import { pillsApi } from '../api';
-import { shortDetail, type DrugPackage } from '../logic/drugdb';
+import { packagingDetail, shortDetail, type DrugPackage } from '../logic/drugdb';
 import { UNIT_KINDS } from '../logic/package';
 import { dailyRate } from '../logic/schedule';
 import { activeBatches, autoLeadDays, forecast, nextExpiry } from '../logic/stock';
@@ -357,7 +357,7 @@ export const EditMedicineScreen: ModuleScreen = ({ params }) => {
 
       <Sheet visible={packages !== null} onClose={() => setPackages(null)} title={ctx.t('edit.choosePackage')}>
         {(packages ?? []).slice(0, 80).map((p) => (
-          <ListRow key={p.aic} title={shortDetail(p.description)} subtitle={`${api.amount(p.units, p.unit)} · ${p.description}`} onPress={() => choosePackage(p)} testID={`med-package-${p.aic}`} />
+          <ListRow key={p.aic} title={shortDetail(p.description)} subtitle={[api.amount(p.units, p.unit), packagingDetail(p.description)].filter(Boolean).join(' · ')} onPress={() => choosePackage(p)} testID={`med-package-${p.aic}`} />
         ))}
       </Sheet>
     </Screen>

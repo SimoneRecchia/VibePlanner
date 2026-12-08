@@ -464,7 +464,10 @@ export const pillsModule: ModuleDefinition = {
       },
       handle(scan) {
         api.lastScan = scan;
-        if (ctx.settings.get<boolean>('confirmAfterScan')) {
+        const parsed = parseScan(scan);
+        // Un codice mai visto va cercato in rete: meglio mostrarne l'attesa nella schermata di conferma.
+        const known = parsed && (parsed.aic || api.findByCode(parsed));
+        if (ctx.settings.get<boolean>('confirmAfterScan') || !known) {
           ctx.nav.open('scan');
           return;
         }

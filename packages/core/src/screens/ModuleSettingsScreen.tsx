@@ -63,7 +63,8 @@ export function ModuleSettingsScreen() {
 
   const defs = core.settingDefsOf(id);
   const dependents = core.dependentsOf(id);
-  const integrations = def.manifest.integrates ?? [];
+  // Le integrazioni con moduli che non esistono ancora non si mostrano.
+  const integrations = (def.manifest.integrates ?? []).filter((other) => core.isAvailable(other));
 
   const uninstall = (deleteData: boolean) => {
     core.uninstall(id, { deleteData });
@@ -95,13 +96,9 @@ export function ModuleSettingsScreen() {
           <Card>
             {integrations.map((other) => (
               <Row key={other}>
-                <Txt style={{ flex: 1 }}>{core.isAvailable(other) ? core.moduleName(other) : other}</Txt>
+                <Txt style={{ flex: 1 }}>{core.moduleName(other)}</Txt>
                 <Txt variant="small" muted>
-                  {core.isInstalled(other)
-                    ? t('modules.integrationActive')
-                    : core.isAvailable(other)
-                      ? t('modules.integrationInstallable')
-                      : t('modules.integrationComing')}
+                  {core.isInstalled(other) ? t('modules.integrationActive') : t('modules.integrationInstallable')}
                 </Txt>
               </Row>
             ))}

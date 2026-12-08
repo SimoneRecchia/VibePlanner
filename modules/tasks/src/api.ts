@@ -58,7 +58,7 @@ function create(ctx: ModuleContext): TasksApi {
     rank: (now) => rankTasks(col.all(), now, api.focusMin()),
 
     add(task) {
-      return col.insert({ duration: 's', priority: 2, done: false, ...task });
+      return col.insert({ ...task, duration: task.duration ?? 's', priority: task.priority ?? 2, done: false });
     },
 
     complete(id) {

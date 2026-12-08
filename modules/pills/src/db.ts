@@ -45,8 +45,21 @@ export interface DrugDb {
 
 type Fetched<T> = { ok: true; value: T } | { ok: false; missing: boolean };
 
+const TIMEOUT_MS = 12_000;
+
 export function createDrugDb(ctx: Pick<ModuleContext, 'cache'>, fetchImpl: typeof fetch = fetch): DrugDb {
   const memory = new Map<string, Promise<Fetched<unknown>>>();
+
+  /** Con poca rete una richiesta può restare appesa per minuti: meglio arrendersi e passare all'inserimento a mano. */
+  async function get(url: string, headers?: Record<string, string>): Promise<Response> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+    try {
+      return await fetchImpl(url, { headers, signal: abort.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   /** File JSON con cache su disco: se è vecchio si riscarica, se la rete manca si usa quello che c'è. */
   function file<T>(path: string, maxAgeDays: number): Promise<Fetched<T>> {
@@ -65,7 +78,7 @@ export function createDrugDb(ctx: Pick<ModuleContext, 'cache'>, fetchImpl: typeo
         // cache illeggibile: si riscarica
       }
       try {
-        const res = await fetchImpl(`${BASE}/${path}`);
+        const res = await get(`${BASE}/${path}`);
         if (res.status === 404) return stale !== undefined ? { ok: true, value: stale } : { ok: false, missing: true };
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const value = (await res.json()) as T;
@@ -123,8 +136,8 @@ export function createDrugDb(ctx: Pick<ModuleContext, 'cache'>, fetchImpl: typeo
 
     async product(gtin) {
       try {
-        const res = await fetchImpl(`${OFF_API}/${encodeURIComponent(gtin)}.json?fields=product_name,product_name_it,brands,quantity`, {
-          headers: { 'User-Agent': 'VibePlanner/0.1 (app)' },
+        const res = await get(`${OFF_API}/${encodeURIComponent(gtin)}.json?fields=product_name,product_name_it,brands,quantity`, {
+          'User-Agent': 'VibePlanner/0.1 (app)',
         });
         if (!res.ok && res.status !== 404) return { status: 'unavailable' };
         const body = (await res.json()) as { status?: number; product?: { product_name?: string; product_name_it?: string; brands?: string; quantity?: string } };

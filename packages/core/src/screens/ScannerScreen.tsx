@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useCore, useT } from '../react';
@@ -16,8 +17,16 @@ export function ScannerScreen() {
   const [manual, setManual] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const last = useRef({ data: '', at: 0 });
+  // Sotto a un'altra schermata la fotocamera resterebbe accesa e rileggerebbe lo stesso codice.
+  const focused = useIsFocused();
+
+  useEffect(() => {
+    // Tornando qui la confezione è ancora davanti all'obiettivo: non va riletta subito.
+    if (focused) last.current.at = Date.now();
+  }, [focused]);
 
   const onScan = (scan: ScanInput) => {
+    if (!focused) return;
     const now = Date.now();
     // La fotocamera rilegge lo stesso codice molte volte al secondo.
     if (scan.data === last.current.data && now - last.current.at < 3000) return;
@@ -36,9 +45,7 @@ export function ScannerScreen() {
       }
     >
       {cameraAvailable ? (
-        <View style={{ flex: 1 }}>
-          <ScannerCamera torch={torch} onScan={onScan} />
-        </View>
+        <View style={{ flex: 1 }}>{focused ? <ScannerCamera torch={torch} onScan={onScan} /> : null}</View>
       ) : (
         <Txt muted>{t('scanner.noCamera')}</Txt>
       )}

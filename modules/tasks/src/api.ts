@@ -19,6 +19,9 @@ export interface TasksService {
     key: string;
     title: string;
     due?: DateKey;
+    dueTime?: string;
+    /** "Non prima di": per le cose che hanno un giorno preciso (es. il giorno della spesa). */
+    start?: DateKey;
     priority?: Priority;
     duration?: Duration;
     notes?: string;
@@ -109,6 +112,8 @@ function create(ctx: ModuleContext): TasksApi {
       const data = {
         title: input.title,
         due: input.due,
+        dueTime: input.due ? input.dueTime : undefined,
+        start: input.start,
         notes: input.notes,
         priority: input.priority ?? 2,
         duration: input.duration ?? 's',

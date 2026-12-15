@@ -51,6 +51,8 @@ export interface Medicine {
   batches?: Batch[];
   notes?: string;
   paused?: boolean;
+  /** Comprata (spuntata nella lista della spesa) ma la scorta non è ancora stata aggiornata. */
+  boughtAt?: number;
 
   // Dalla banca dati
   aic?: string;

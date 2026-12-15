@@ -9,9 +9,9 @@ import {
   toDateKey,
   type CalendarEvent,
   type Doc,
-  type ListSection,
   type ModuleContext,
   type ModuleDefinition,
+  type ModuleSummary,
   type NotificationSpec,
   type NotificationTrigger,
   type NowItem,
@@ -32,14 +32,30 @@ import { ScanScreen } from './screens/Scan';
 
 const HOUR = 3_600_000;
 
-/** L'integrazione con gli impegni è attiva solo se quel modulo è installato e l'utente la vuole. */
-function tasksIntegration(ctx: ModuleContext, api: PillsApi) {
-  return ctx.settings.get<boolean>('createTask') ? api.tasks() : undefined;
+/**
+ * Dove finisce "da ricomprare" quando ci sono altri moduli: nella lista della spesa (sotto Farmacia)
+ * se c'è Spesa, altrimenti tra gli impegni. Sempre e solo se l'utente lo vuole.
+ */
+function restockTarget(ctx: ModuleContext, api: PillsApi): 'shopping' | 'tasks' | undefined {
+  if (ctx.settings.get<boolean>('addToShopping') && api.shopping()) return 'shopping';
+  if (ctx.settings.get<boolean>('createTask') && api.tasks()) return 'tasks';
+  return undefined;
 }
 
-function bought(ctx: ModuleContext, api: PillsApi, med: Doc<Medicine>) {
+/** `quiet`: la segnalazione arriva da un altro modulo, quindi niente cambio di schermata. */
+function bought(ctx: ModuleContext, api: PillsApi, med: Doc<Medicine>, quiet = false) {
+  const update = () => ctx.nav.open('med', { id: med.id, update: '1' });
   if (med.packageSize) api.addStock(med.id, med.packageSize);
-  else ctx.nav.open('med', { id: med.id, update: '1' });
+  else if (quiet) {
+    // Non si sa quante unità ha la confezione: resta da dire la scorta, senza richiederla di nuovo alla lista.
+    api.meds.update(med.id, { boughtAt: Date.now() });
+    ctx.toast(ctx.t('restock.updateStock', { name: med.name }), { label: ctx.t('restock.update'), run: update });
+  } else update();
+}
+
+/** Comprata da poco, in attesa che l'utente dica quante unità ha adesso. */
+function awaitingStock(med: Medicine, now: number): boolean {
+  return !!med.boughtAt && med.boughtAt > med.stockAt && now - med.boughtAt < 3 * DAY_MS;
 }
 
 function buildNow(ctx: ModuleContext, api: PillsApi, nowDate: Date): NowItem[] {
@@ -78,14 +94,25 @@ function buildNow(ctx: ModuleContext, api: PillsApi, nowDate: Date): NowItem[] {
     });
   }
 
-  const viaTasks = !!tasksIntegration(ctx, api);
+  const elsewhere = restockTarget(ctx, api) !== undefined;
   const expiryDays = ctx.settings.get<number>('expiryDays');
   for (const med of api.meds.all()) {
     if (med.paused) continue;
     const f = api.forecast(med, now);
     const open = () => ctx.nav.open('med', { id: med.id });
-    // Se c'è il modulo Impegni, il riacquisto compare lì: qui sarebbe un doppione.
-    if (f.status !== 'ok' && !viaTasks) {
+    // Se il riacquisto è già nella lista della spesa o tra gli impegni, qui sarebbe un doppione.
+    if (f.status !== 'ok' && awaitingStock(med, now)) {
+      items.push({
+        id: `stock:${med.id}`,
+        title: ctx.t('restock.updateStock', { name: med.name }),
+        reason: api.statusLine(med, f, now),
+        score: 70,
+        tone: 'info',
+        icon: 'create-outline',
+        primary: { label: ctx.t('restock.update'), icon: 'create-outline', run: () => ctx.nav.open('med', { id: med.id, update: '1' }) },
+        onPress: open,
+      });
+    } else if (f.status !== 'ok' && !elsewhere) {
       items.push({
         id: `restock:${med.id}`,
         title: ctx.t(api.needsPrescription(med) ? 'restock.nowTitleRx' : 'restock.nowTitle', { name: med.name }),
@@ -120,36 +147,6 @@ function buildNow(ctx: ModuleContext, api: PillsApi, nowDate: Date): NowItem[] {
 function formatTime(at: number): string {
   const d = new Date(at);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function buildList(ctx: ModuleContext, api: PillsApi, nowDate: Date): ListSection[] {
-  const now = nowDate.getTime();
-  const rank = { out: 0, urgent: 1, soon: 2, ok: 3 };
-  const low = api.meds
-    .all()
-    .filter((m) => !m.paused)
-    .map((med) => ({ med, f: api.forecast(med, now) }))
-    .filter((x) => x.f.status !== 'ok')
-    .sort((a, b) => rank[a.f.status] - rank[b.f.status] || (a.f.daysLeft ?? 0) - (b.f.daysLeft ?? 0));
-  return [
-    {
-      id: 'buy',
-      title: ctx.t('restock.listSection'),
-      items: low.map(({ med, f }) => ({
-        id: med.id,
-        title: med.name,
-        subtitle: api.stockLine(med, f, now),
-        checked: false,
-        badges: [
-          { label: ctx.t(`status.${f.status}`), tone: api.tone(f.status) },
-          ...(api.needsPrescription(med) ? [{ label: ctx.t('status.prescription'), icon: 'document-text-outline' as const }] : []),
-          ...(api.isShort(med) ? [{ label: ctx.t('status.shortage'), tone: 'warning' as const }] : []),
-        ],
-        onToggle: () => bought(ctx, api, med),
-        onPress: () => ctx.nav.open('med', { id: med.id }),
-      })),
-    },
-  ];
 }
 
 function buildCalendar(ctx: ModuleContext, api: PillsApi, from: Date, to: Date): CalendarEvent[] {
@@ -328,35 +325,57 @@ function buildTips(ctx: ModuleContext, api: PillsApi, nowDate: Date): Tip[] {
   return tips.slice(0, 2);
 }
 
-/** Tiene allineati gli impegni "Compra …" con lo stato delle scorte. */
-function syncTasks(ctx: ModuleContext, api: PillsApi) {
+/** Tiene allineate la lista della spesa o gli impegni "Compra …" con lo stato delle scorte. */
+function syncRestock(ctx: ModuleContext, api: PillsApi) {
   const tasks = api.tasks();
-  if (!tasks) return;
-  const enabled = ctx.settings.get<boolean>('createTask');
+  const shopping = api.shopping();
+  if (!tasks && !shopping) return;
+  const target = restockTarget(ctx, api);
   const now = Date.now();
   for (const med of api.meds.all()) {
     const key = `restock:${med.id}`;
-    if (!enabled || med.paused) {
-      tasks.removeExternal('pills', key);
-      continue;
-    }
-    const f = api.forecast(med, now);
-    if (f.status === 'ok') {
-      tasks.completeExternal('pills', key);
-      continue;
-    }
+    const f = med.paused ? undefined : api.forecast(med, now);
+    const needed = !!f && f.status !== 'ok' && !awaitingStock(med, now);
     const rx = api.needsPrescription(med);
-    tasks.upsertExternal({
-      source: 'pills',
-      key,
-      title: ctx.t(rx ? 'restock.taskTitleRx' : 'restock.taskTitle', { name: med.name }),
-      // Da fare entro l'ultimo giorno coperto dalla scorta.
-      due: f.runOutAt ? toDateKey(Math.max(now, f.runOutAt - DAY_MS)) : undefined,
-      priority: f.status === 'soon' ? 2 : 3,
-      duration: 's',
-      notes: ctx.t('restock.taskNotes'),
-    });
+    // Da fare entro l'ultimo giorno coperto dalla scorta.
+    const due = f?.runOutAt ? toDateKey(Math.max(now, f.runOutAt - DAY_MS)) : undefined;
+
+    if (tasks) {
+      if (target !== 'tasks' || !f) tasks.removeExternal('pills', key);
+      else if (!needed) tasks.completeExternal('pills', key);
+      else {
+        tasks.upsertExternal({
+          source: 'pills',
+          key,
+          title: ctx.t(rx ? 'restock.taskTitleRx' : 'restock.taskTitle', { name: med.name }),
+          due,
+          priority: f.status === 'soon' ? 2 : 3,
+          duration: 's',
+          notes: ctx.t('restock.taskNotes'),
+        });
+      }
+    }
+    if (shopping) {
+      if (target === 'shopping' && needed) {
+        shopping.upsertExternal({ source: 'pills', key, name: med.name, category: 'pharmacy', due, note: rx ? ctx.t('restock.shoppingNoteRx') : undefined });
+      } else shopping.removeExternal('pills', key);
+    }
   }
+}
+
+/** Due parole sullo stato: prese in sospeso, poi scorte, poi la prossima presa di oggi. */
+function buildSummary(ctx: ModuleContext, api: PillsApi, nowDate: Date): ModuleSummary {
+  const now = nowDate.getTime();
+  const meds = api.meds.all().filter((m) => !m.paused);
+  if (!meds.length) return { text: ctx.t('summary.empty') };
+  const waiting = (from: number, to: number) => api.dosesBetween(from, to).filter((s) => s.med.remindIntake && !s.log);
+  const pending = waiting(now - 4 * HOUR, now).length;
+  if (pending) return { text: ctx.t('summary.doses', { count: pending }), tone: 'info', badge: pending };
+  const low = meds.filter((m) => api.forecast(m, now).status !== 'ok').length;
+  if (low) return { text: ctx.t('summary.low', { count: low }), tone: 'warning', badge: low };
+  const next = waiting(now, startOfDay(nowDate).getTime() + DAY_MS)[0];
+  if (next) return { text: ctx.t('summary.next', { time: formatTime(next.at) }) };
+  return { text: ctx.t('summary.ok'), tone: 'success' };
 }
 
 /** Aggiorna le segnalazioni di carenza AIFA sulle medicine collegate alla banca dati. */
@@ -379,7 +398,7 @@ export const pillsModule: ModuleDefinition = {
     version: '0.1.0',
     icon: 'medkit-outline',
     color: '#0E9F8E',
-    integrates: ['tasks', 'shopping'],
+    integrates: ['shopping', 'tasks'],
   },
   translations,
 
@@ -409,19 +428,33 @@ export const pillsModule: ModuleDefinition = {
         description: ctx.t('settings.createTaskHint'),
         visible: () => ctx.modules.isInstalled('tasks'),
       },
+      {
+        key: 'addToShopping',
+        type: 'boolean',
+        default: true,
+        label: ctx.t('settings.addToShopping'),
+        description: ctx.t('settings.addToShoppingHint'),
+        visible: () => ctx.modules.isInstalled('shopping'),
+      },
     ]);
 
     ctx.registerScreens({ home: HomeScreen, med: MedicineScreen, edit: EditMedicineScreen, scan: ScanScreen }, 'home');
 
     ctx.contributeNow((now) => buildNow(ctx, api, now));
-    ctx.contributeList({
-      id: 'pills',
-      title: ctx.t('restock.listTitle'),
-      icon: 'cart-outline',
-      sections: (now) => buildList(ctx, api, now),
-      onAdd: () => ctx.nav.open('edit'),
-      emptyText: ctx.t('restock.listEmpty'),
+    ctx.contributeSummary((now) => buildSummary(ctx, api, now));
+    ctx.contributeQuickAdd({
+      id: 'medicine',
+      label: ctx.t('quick.label'),
+      icon: 'medkit-outline',
+      placeholder: ctx.t('quick.placeholder'),
+      // Una medicina ha bisogno di dosi e scorta: dal nome si prosegue nella scheda completa.
+      form: (text) => ctx.nav.open('edit', text ? { name: text } : undefined),
     });
+    ctx.contributeRelated((text) =>
+      /farmaci|medicin|pastigli|compress|pharmacy|\bpills?\b/i.test(text)
+        ? [{ label: ctx.t('related.open'), icon: 'medkit-outline', run: () => ctx.nav.open('home') }]
+        : [],
+    );
     ctx.contributeCalendar((from, to) => buildCalendar(ctx, api, from, to));
     ctx.contributeTips((now) => buildTips(ctx, api, now));
 
@@ -447,9 +480,13 @@ export const pillsModule: ModuleDefinition = {
         .map((x) => x.item),
     );
 
-    ctx.contributeSuggestions(() =>
-      api.meds.all().length ? [{ moduleId: 'tasks', reason: ctx.t('suggest.tasks') }] : [],
-    );
+    ctx.contributeSuggestions(() => {
+      if (!api.meds.all().length || api.shopping() || api.tasks()) return [];
+      return [
+        { moduleId: 'shopping', reason: ctx.t('suggest.shopping') },
+        { moduleId: 'tasks', reason: ctx.t('suggest.tasks') },
+      ];
+    });
 
     ctx.contributeScanner({
       id: 'pills',
@@ -507,6 +544,16 @@ export const pillsModule: ModuleDefinition = {
       if (med && api.forecast(med).status !== 'ok') bought(ctx, api, med);
     });
 
+    // Comprata durante la spesa (era nella lista sotto Farmacia) → la confezione entra in scorta.
+    ctx.events.on('shopping.bought', (payload) => {
+      const items = (payload as { items?: { external?: { source: string; key: string } }[] } | undefined)?.items ?? [];
+      for (const { external } of items) {
+        if (external?.source !== 'pills' || !external.key.startsWith('restock:')) continue;
+        const med = api.meds.get(external.key.slice('restock:'.length));
+        if (med && api.forecast(med).status !== 'ok') bought(ctx, api, med, true);
+      }
+    });
+
     let shortagesAt = 0;
     const checkShortages = () => {
       if (Date.now() - shortagesAt < 12 * HOUR) return;
@@ -522,7 +569,7 @@ export const pillsModule: ModuleDefinition = {
 
     ctx.onRefresh(() => {
       ctx.notifications.sync(buildNotifications(ctx, api));
-      syncTasks(ctx, api);
+      syncRestock(ctx, api);
     });
   },
 };

@@ -1,6 +1,19 @@
 import { View } from 'react-native';
 
-import { Button, Card, EmptyState, Row, Screen, Section, Txt, useCollection, useCoreVersion, useModule, type ModuleScreen } from '@vibeplanner/core';
+import {
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  Row,
+  Screen,
+  Section,
+  Txt,
+  useCollection,
+  useCoreVersion,
+  useModule,
+  type ModuleScreen,
+} from '@vibeplanner/core';
 
 import { pillsApi } from '../api';
 import { DoseRow, MedicineCard } from './parts';
@@ -32,7 +45,11 @@ export const HomeScreen: ModuleScreen = () => {
   );
 
   return (
-    <Screen title={ctx.t('name')} footer={actions}>
+    <Screen
+      title={ctx.t('name')}
+      footer={actions}
+      headerRight={<IconButton icon="options-outline" label={ctx.t('home.settings')} onPress={() => ctx.nav.openSettings()} testID="pills-settings" />}
+    >
       {meds.length === 0 ? <EmptyState icon="medkit-outline" title={ctx.t('home.emptyTitle')} text={ctx.t('home.emptyText')} /> : null}
 
       {today.length ? (

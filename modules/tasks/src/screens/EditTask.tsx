@@ -8,6 +8,7 @@ import {
   Checkbox,
   Choice,
   DateField,
+  Disclosure,
   Field,
   formatDay,
   fromDateKey,
@@ -41,7 +42,7 @@ export const EditTaskScreen: ModuleScreen = ({ params }) => {
   const api = tasksApi(ctx);
   const existing = params.id ? api.col.get(params.id) : undefined;
 
-  const [title, setTitle] = useState(existing?.title ?? '');
+  const [title, setTitle] = useState(existing?.title ?? params.title ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [due, setDue] = useState(existing?.due ?? params.due);
   const [dueTime, setDueTime] = useState(existing?.dueTime);
@@ -90,6 +91,9 @@ export const EditTaskScreen: ModuleScreen = ({ params }) => {
             }
           : undefined
       : undefined;
+
+  // Azioni offerte dagli altri moduli per questo impegno (es. "fare la spesa" → apri la lista).
+  const related = existing ? ctx.related(existing.title) : [];
 
   const addStep = () => {
     const text = stepDraft.trim();
@@ -177,65 +181,80 @@ export const EditTaskScreen: ModuleScreen = ({ params }) => {
         </Card>
       ) : null}
 
-      <Field label={ctx.t('edit.planned')} hint={ctx.t('edit.plannedHint')}>
-        <Row>
-          <View style={{ flex: 3 }}>
-            <DateField value={plannedDay} onChange={setPlannedDay} testID="task-planned" />
-          </View>
-          {plannedDay ? (
-            <View style={{ flex: 2 }}>
-              <TimeField value={plannedTime ?? '09:00'} onChange={(v) => setPlannedTime(v ?? '09:00')} />
+      {related.length ? (
+        <Row wrap>
+          {related.map((action) => (
+            <Button key={action.label} label={action.label} icon={action.icon} small variant="secondary" onPress={action.run} />
+          ))}
+        </Row>
+      ) : null}
+
+      <Disclosure
+        title={ctx.t('edit.more')}
+        summary={ctx.t('edit.moreHint')}
+        initiallyOpen={!!(existing?.planned || existing?.steps?.length || existing?.start || existing?.repeat || existing?.notes)}
+        testID="task-more"
+      >
+        <Field label={ctx.t('edit.planned')} hint={ctx.t('edit.plannedHint')}>
+          <Row>
+            <View style={{ flex: 3 }}>
+              <DateField value={plannedDay} onChange={setPlannedDay} testID="task-planned" />
             </View>
-          ) : null}
-        </Row>
-      </Field>
-
-      <Section title={ctx.t('edit.steps')}>
-        {steps.map((step) => (
-          <Row key={step.id} gap={12}>
-            <Checkbox
-              checked={step.done}
-              label={step.title}
-              onToggle={() => setSteps(steps.map((s) => (s.id === step.id ? { ...s, done: !s.done } : s)))}
-            />
-            <Txt style={{ flex: 1 }}>{step.title}</Txt>
-            <IconButton icon="close" label={core.t('common.delete')} onPress={() => setSteps(steps.filter((s) => s.id !== step.id))} />
+            {plannedDay ? (
+              <View style={{ flex: 2 }}>
+                <TimeField value={plannedTime ?? '09:00'} onChange={(v) => setPlannedTime(v ?? '09:00')} />
+              </View>
+            ) : null}
           </Row>
-        ))}
-        <Row>
-          <Input
-            style={{ flex: 1 }}
-            value={stepDraft}
-            onChangeText={setStepDraft}
-            placeholder={ctx.t('edit.stepPlaceholder')}
-            onSubmitEditing={addStep}
-            submitBehavior="submit"
-            testID="task-step"
+        </Field>
+
+        <Section title={ctx.t('edit.steps')}>
+          {steps.map((step) => (
+            <Row key={step.id} gap={12}>
+              <Checkbox
+                checked={step.done}
+                label={step.title}
+                onToggle={() => setSteps(steps.map((s) => (s.id === step.id ? { ...s, done: !s.done } : s)))}
+              />
+              <Txt style={{ flex: 1 }}>{step.title}</Txt>
+              <IconButton icon="close" label={core.t('common.delete')} onPress={() => setSteps(steps.filter((s) => s.id !== step.id))} />
+            </Row>
+          ))}
+          <Row>
+            <Input
+              style={{ flex: 1 }}
+              value={stepDraft}
+              onChangeText={setStepDraft}
+              placeholder={ctx.t('edit.stepPlaceholder')}
+              onSubmitEditing={addStep}
+              submitBehavior="submit"
+              testID="task-step"
+            />
+            <IconButton icon="add-circle" label={core.t('common.add')} onPress={addStep} color={theme.colors.primary} testID="task-step-add" />
+          </Row>
+          {steps.length === 0 && (duration === 'l' || duration === 'xl') ? (
+            <Txt variant="small" muted>
+              {ctx.t('edit.stepsHint')}
+            </Txt>
+          ) : null}
+        </Section>
+
+        <Field label={ctx.t('edit.start')} hint={ctx.t('edit.startHint')}>
+          <DateField value={start} onChange={setStart} />
+        </Field>
+
+        <Field label={ctx.t('edit.repeat')}>
+          <Choice<RepeatChoice>
+            value={repeat}
+            options={(['none', 'day', 'week', 'month'] as RepeatChoice[]).map((r) => ({ value: r, label: ctx.t(`repeat.${r}`) }))}
+            onChange={setRepeat}
           />
-          <IconButton icon="add-circle" label={core.t('common.add')} onPress={addStep} color={theme.colors.primary} testID="task-step-add" />
-        </Row>
-        {steps.length === 0 && (duration === 'l' || duration === 'xl') ? (
-          <Txt variant="small" muted>
-            {ctx.t('edit.stepsHint')}
-          </Txt>
-        ) : null}
-      </Section>
+        </Field>
 
-      <Field label={ctx.t('edit.start')} hint={ctx.t('edit.startHint')}>
-        <DateField value={start} onChange={setStart} />
-      </Field>
-
-      <Field label={ctx.t('edit.repeat')}>
-        <Choice<RepeatChoice>
-          value={repeat}
-          options={(['none', 'day', 'week', 'month'] as RepeatChoice[]).map((r) => ({ value: r, label: ctx.t(`repeat.${r}`) }))}
-          onChange={setRepeat}
-        />
-      </Field>
-
-      <Field label={ctx.t('edit.notes')}>
-        <Input value={notes} onChangeText={setNotes} multiline />
-      </Field>
+        <Field label={ctx.t('edit.notes')}>
+          <Input value={notes} onChangeText={setNotes} multiline />
+        </Field>
+      </Disclosure>
     </Screen>
   );
 };

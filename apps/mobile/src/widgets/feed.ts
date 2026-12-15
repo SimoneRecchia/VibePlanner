@@ -9,8 +9,8 @@ const HOUR = 3_600_000;
 
 function nowProps(core: Core, at: Date): NowWidgetProps {
   return {
-    title: core.t('tabs.now'),
-    empty: core.t('now.emptyTitle'),
+    title: core.t('today.focus'),
+    empty: core.t('today.emptyTitle'),
     items: core
       .nowItems(at)
       .slice(0, 7)

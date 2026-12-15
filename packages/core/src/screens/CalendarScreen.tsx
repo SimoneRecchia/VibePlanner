@@ -1,10 +1,11 @@
 import { addDays, endOfMonth, startOfMonth } from 'date-fns';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { useCore, useCoreVersion, useLang, useT } from '../react';
 import { formatDate, fromDateKey, timeOf, toDateKey, todayKey } from '../time';
-import { Button, Card, EmptyState, Icon, Row, Section, TabScreen, Txt } from '../ui/components';
+import { Button, Card, EmptyState, Icon, Row, Screen, Section, Txt } from '../ui/components';
 import { MonthGrid } from '../ui/pickers';
 import { alpha, space, toneColor, useTheme } from '../ui/theme';
 
@@ -15,8 +16,10 @@ export function CalendarScreen() {
   const lang = useLang();
   const theme = useTheme();
   const version = useCoreVersion();
-  const [month, setMonth] = useState(() => new Date());
-  const [selected, setSelected] = useState(() => todayKey());
+  const { day } = useLocalSearchParams<{ day?: string }>();
+  const initial = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : todayKey();
+  const [month, setMonth] = useState(() => fromDateKey(initial));
+  const [selected, setSelected] = useState(initial);
 
   const events = useMemo(() => {
     // Una settimana di margine: la griglia mostra anche i giorni dei mesi vicini.
@@ -40,9 +43,9 @@ export function CalendarScreen() {
   const isToday = selected === todayKey();
 
   return (
-    <TabScreen
+    <Screen
       title={t('calendar.title')}
-      right={
+      headerRight={
         isToday ? null : (
           <Button
             label={t('pickers.today')}
@@ -102,6 +105,6 @@ export function CalendarScreen() {
           })
         )}
       </Section>
-    </TabScreen>
+    </Screen>
   );
 }

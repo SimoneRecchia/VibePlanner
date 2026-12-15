@@ -1,81 +1,62 @@
 import { View } from 'react-native';
 
 import {
-  Button,
-  Card,
+  Checklist,
   DAY_MS,
   EmptyState,
-  ListRow,
-  Row,
+  Fab,
+  IconButton,
+  QuickAddBar,
   Screen,
-  Section,
-  Txt,
   useCollection,
+  useCoreVersion,
   useModule,
-  useTheme,
   type ModuleScreen,
 } from '@vibeplanner/core';
 
 import { tasksApi } from '../api';
-import { deadline } from '../logic/score';
+import { buildSections } from '../list';
+import { parseQuickAdd } from '../logic/quickAdd';
 
-function Stat(props: { value: number; label: string; color?: string }) {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Txt variant="title" color={props.color}>
-        {props.value}
-      </Txt>
-      <Txt variant="small" muted style={{ textAlign: 'center' }}>
-        {props.label}
-      </Txt>
-    </View>
-  );
-}
-
+/** La schermata degli impegni: si scrive in alto, si spunta nell'elenco. */
 export const HomeScreen: ModuleScreen = () => {
   const ctx = useModule();
-  const theme = useTheme();
   const api = tasksApi(ctx);
+  useCoreVersion(); // l'ora che passa sposta gli impegni tra le sezioni
   const tasks = useCollection(api.col);
-  const now = Date.now();
-  const open = tasks.filter((t) => !t.done);
-  const overdue = open.filter((t) => (deadline(t) ?? Infinity) < now).length;
-  const doneWeek = tasks.filter((t) => t.done && (t.doneAt ?? 0) > now - 7 * DAY_MS).length;
-  const next = api.rank(now).slice(0, 5);
+  const now = new Date();
+  const sections = buildSections(ctx, api, now);
+  const open = tasks.filter((t) => !t.done).length;
+  const doneWeek = tasks.filter((t) => t.done && (t.doneAt ?? 0) > now.getTime() - 7 * DAY_MS).length;
+  const color = ctx.color;
+
+  const quickAdd = (text: string) => {
+    const task = api.add(parseQuickAdd(text, Date.now()));
+    // Mostra com'è stato capito il testo e permette di correggerlo subito.
+    ctx.toast(ctx.t('added', { title: task.title }), { label: ctx.t('actions.edit'), run: () => ctx.nav.open('edit', { id: task.id }) });
+  };
 
   return (
-    <Screen title={ctx.t('name')}>
-      <Card>
-        <Row>
-          <Stat value={open.length} label={ctx.t('home.open')} />
-          <Stat value={overdue} label={ctx.t('home.overdue')} color={overdue ? theme.colors.danger : undefined} />
-          <Stat value={doneWeek} label={ctx.t('home.doneWeek')} color={doneWeek ? theme.colors.success : undefined} />
-        </Row>
-      </Card>
-      <Button label={ctx.t('home.add')} icon="add" onPress={() => ctx.nav.open('edit')} testID="tasks-add" />
-
-      <Section title={ctx.t('home.next')}>
-        {next.length === 0 ? (
-          <EmptyState icon="checkmark-done-circle-outline" title={ctx.t('home.nothing')} />
+    <View style={{ flex: 1 }}>
+      <Screen
+        title={ctx.t('name')}
+        subtitle={tasks.length ? ctx.t('home.subtitle', { open, done: doneWeek }) : undefined}
+        headerRight={
+          <>
+            <IconButton icon="school-outline" label={ctx.t('home.guide')} onPress={() => ctx.nav.open('guide')} testID="tasks-guide" />
+            <IconButton icon="options-outline" label={ctx.t('home.settings')} onPress={() => ctx.nav.openSettings()} testID="tasks-settings" />
+          </>
+        }
+      >
+        <QuickAddBar placeholder={ctx.t('list.quickAdd')} onSubmit={quickAdd} color={color} testID="tasks-quick" />
+        {tasks.length === 0 ? (
+          <EmptyState icon="checkbox-outline" title={ctx.t('home.emptyTitle')} text={ctx.t('home.emptyText')} />
         ) : (
-          <Card>
-            {next.map((s) => (
-              <ListRow
-                key={s.task.id}
-                icon="checkbox-outline"
-                iconColor={s.tone === 'danger' ? theme.colors.danger : undefined}
-                title={s.task.title}
-                subtitle={api.reasonText(s)}
-                onPress={() => ctx.nav.open('edit', { id: s.task.id })}
-              />
-            ))}
-          </Card>
+          <Checklist sections={sections} color={color} />
         )}
-      </Section>
-
-      <Card>
-        <ListRow icon="school-outline" title={ctx.t('home.guide')} subtitle={ctx.t('home.guideHint')} onPress={() => ctx.nav.open('guide')} testID="tasks-guide" />
-      </Card>
-    </Screen>
+        <View style={{ height: 64 }} />
+      </Screen>
+      <Fab icon="add" label={ctx.t('home.add')} onPress={() => ctx.nav.open('edit')} color={color} testID="tasks-add" />
+    </View>
   );
 };

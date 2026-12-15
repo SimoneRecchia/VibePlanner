@@ -87,6 +87,18 @@ export const translations: Translations = {
       emptyText: 'Scansiona il codice a barre di una confezione oppure aggiungila a mano: ti avviso io prima che finisca.',
       attribution: 'Dati sui farmaci: AIFA, open data (CC-BY 4.0). Questa app non sostituisce il medico o il farmacista.',
       allDone: 'Per oggi hai preso tutto',
+      settings: 'Impostazioni',
+    },
+    quick: { label: 'Medicina', placeholder: 'Nome della medicina…' },
+    related: { open: 'Apri Medicine' },
+    summary: {
+      empty: 'Nessuna medicina',
+      doses_one: '1 da prendere',
+      doses_other: '{count} da prendere',
+      low_one: '1 da ricomprare',
+      low_other: '{count} da ricomprare',
+      next: 'Prossima alle {time}',
+      ok: 'Tutto a posto',
     },
     dose: {
       take: 'Presa',
@@ -110,9 +122,9 @@ export const translations: Translations = {
       reasonOut: 'È finita',
       reasonLeft: 'Hai {amount}: {when}',
       added: '{name}: aggiunte {amount}',
-      listTitle: 'Da comprare',
-      listSection: 'Da ricomprare',
-      listEmpty: 'Non c’è niente da ricomprare.',
+      updateStock: 'Hai comprato {name}: aggiorna la scorta',
+      update: 'Aggiorna',
+      shoppingNoteRx: 'Serve la ricetta',
       taskTitle: 'Compra {name}',
       taskTitleRx: 'Chiedi la ricetta e compra {name}',
       taskNotes: 'Creato dal modulo Medicine: si chiude da solo quando aggiorni la scorta.',
@@ -249,7 +261,9 @@ export const translations: Translations = {
       expiryDays: 'Avviso di scadenza',
       expiryDaysUnit: 'giorni prima',
       createTask: 'Crea un impegno quando una medicina sta finendo',
-      createTaskHint: 'Compare tra i tuoi impegni e si chiude da solo quando aggiorni la scorta.',
+      createTaskHint: 'Compare tra i tuoi impegni e si chiude da solo quando aggiorni la scorta. Se usi anche Spesa, va nella lista della spesa.',
+      addToShopping: 'Metti nella lista della spesa le medicine che stanno finendo',
+      addToShoppingHint: 'Le trovi sotto Farmacia; a spesa finita la confezione entra da sola in scorta.',
     },
     tips: {
       shortage: {
@@ -270,6 +284,7 @@ export const translations: Translations = {
     },
     suggest: {
       tasks: 'Con il modulo Impegni, ricomprare le medicine entra da solo nella tua lista di cose da fare.',
+      shopping: 'Con il modulo Spesa, le medicine che stanno finendo entrano da sole nella lista, sotto Farmacia.',
     },
   },
   en: {
@@ -358,6 +373,18 @@ export const translations: Translations = {
       emptyText: 'Scan the barcode on a pack or add it by hand: I will warn you before it runs out.',
       attribution: 'Drug data: AIFA open data (CC-BY 4.0). This app does not replace your doctor or pharmacist.',
       allDone: 'You have taken everything for today',
+      settings: 'Settings',
+    },
+    quick: { label: 'Medicine', placeholder: 'Medicine name…' },
+    related: { open: 'Open Medicines' },
+    summary: {
+      empty: 'No medicines',
+      doses_one: '1 to take',
+      doses_other: '{count} to take',
+      low_one: '1 to buy again',
+      low_other: '{count} to buy again',
+      next: 'Next at {time}',
+      ok: 'All good',
     },
     dose: {
       take: 'Taken',
@@ -381,9 +408,9 @@ export const translations: Translations = {
       reasonOut: 'You have run out',
       reasonLeft: 'You have {amount}: {when}',
       added: '{name}: {amount} added',
-      listTitle: 'To buy',
-      listSection: 'Buy again',
-      listEmpty: 'Nothing to buy again.',
+      updateStock: 'You bought {name}: update the stock',
+      update: 'Update',
+      shoppingNoteRx: 'Prescription needed',
       taskTitle: 'Buy {name}',
       taskTitleRx: 'Get a prescription and buy {name}',
       taskNotes: 'Created by the Medicines module: it closes itself when you update the stock.',
@@ -520,7 +547,9 @@ export const translations: Translations = {
       expiryDays: 'Expiry warning',
       expiryDaysUnit: 'days before',
       createTask: 'Create a task when a medicine is running out',
-      createTaskHint: 'It shows up among your tasks and closes itself when you update the stock.',
+      createTaskHint: 'It shows up among your tasks and closes itself when you update the stock. If you also use Shopping, it goes on the shopping list instead.',
+      addToShopping: 'Put medicines that are running out on the shopping list',
+      addToShoppingHint: 'You find them under Pharmacy; when you finish shopping the pack goes into stock by itself.',
     },
     tips: {
       shortage: {
@@ -541,6 +570,7 @@ export const translations: Translations = {
     },
     suggest: {
       tasks: 'With the Tasks module, buying your medicines again lands on your to-do list by itself.',
+      shopping: 'With the Shopping module, medicines that are running out land on the list by themselves, under Pharmacy.',
     },
   },
 };

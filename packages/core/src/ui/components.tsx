@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
-import type { ReactNode } from 'react';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -19,7 +20,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Badge, IconName, Tone } from '../types';
+import type { Badge, IconName, ListItem, ListSection, Tone } from '../types';
 import { alpha, radius, space, toneColor, useTheme } from './theme';
 
 // --- testo -------------------------------------------------------------------
@@ -62,9 +63,28 @@ export function Icon(props: { name: IconName; size?: number; color?: string }) {
 
 // --- contenitori ---------------------------------------------------------------
 
-/** Schermata dentro lo stack (con intestazione nativa e pulsante indietro). */
+/** Vero quando la schermata di un modulo è mostrata come scheda della barra in basso. */
+export const TabRootContext = createContext(false);
+
+function BigHeader(props: { title: string; subtitle?: string; right?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.xs }}>
+      <View style={{ flex: 1 }}>
+        {props.subtitle ? <Txt variant="label">{props.subtitle}</Txt> : null}
+        <Txt variant="title">{props.title}</Txt>
+      </View>
+      <View style={{ flexDirection: 'row', gap: space.xs }}>{props.right}</View>
+    </View>
+  );
+}
+
+/**
+ * Schermata di un modulo. Dentro lo stack ha l'intestazione nativa con il pulsante indietro;
+ * se è la scheda di un modulo nella barra in basso mostra invece il titolo grande.
+ */
 export function Screen(props: {
   title?: string;
+  subtitle?: string;
   headerRight?: ReactNode;
   scroll?: boolean;
   footer?: ReactNode;
@@ -72,18 +92,31 @@ export function Screen(props: {
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const padding = { padding: space.lg, paddingBottom: space.xl + (props.footer ? 0 : insets.bottom), gap: space.md };
+  const asTab = useContext(TabRootContext);
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const padding = {
+    padding: space.lg,
+    paddingTop: asTab ? insets.top + space.md : space.lg,
+    paddingBottom: props.footer ? space.lg : asTab ? space.xl : space.xl + insets.bottom,
+    gap: space.md,
+  };
+  const header = asTab ? <BigHeader title={props.title ?? ''} subtitle={props.subtitle} right={props.headerRight} /> : null;
   return (
+    // Android non ridimensiona più la finestra per la tastiera: senza "padding" i campi in basso restano coperti.
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: theme.colors.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      keyboardVerticalOffset={asTab ? 0 : headerHeight}
     >
-      <Stack.Screen options={{ title: props.title ?? '', headerRight: () => props.headerRight }} />
+      {asTab ? null : <Stack.Screen options={{ title: props.title ?? '', headerRight: () => props.headerRight }} />}
       {props.scroll === false ? (
-        <View style={[{ flex: 1 }, padding]}>{props.children}</View>
+        <View style={[{ flex: 1 }, padding]}>
+          {header}
+          {props.children}
+        </View>
       ) : (
         <ScrollView contentContainerStyle={padding} keyboardShouldPersistTaps="handled">
+          {header}
           {props.children}
         </ScrollView>
       )}
@@ -91,7 +124,8 @@ export function Screen(props: {
         <View
           style={{
             padding: space.lg,
-            paddingBottom: space.lg + insets.bottom,
+            paddingVertical: space.md,
+            paddingBottom: space.md + (asTab ? 0 : insets.bottom),
             borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: theme.colors.border,
             backgroundColor: theme.colors.card,
@@ -115,19 +149,11 @@ export function TabScreen(props: {
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.sm }}>
-      <View style={{ flex: 1 }}>
-        {props.subtitle ? <Txt variant="label">{props.subtitle}</Txt> : null}
-        <Txt variant="title">{props.title}</Txt>
-      </View>
-      <View style={{ flexDirection: 'row', gap: space.xs }}>{props.right}</View>
-    </View>
-  );
+  const header = <BigHeader title={props.title} subtitle={props.subtitle} right={props.right} />;
   const padding = { paddingHorizontal: space.lg, paddingTop: insets.top + space.md };
   if (props.scroll === false) {
     return (
-      <View style={[{ flex: 1, backgroundColor: theme.colors.bg }, padding]}>
+      <View style={[{ flex: 1, backgroundColor: theme.colors.bg, gap: space.md }, padding]}>
         {header}
         {props.children}
       </View>
@@ -288,9 +314,12 @@ export function IconButton(props: {
   );
 }
 
-export function Fab(props: { icon: IconName; onPress: () => void; label: string; color?: string; testID?: string }) {
+export function Fab(props: { icon: IconName; onPress: () => void; label: string; color?: string; testID?: string; inTab?: boolean }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const safe = useSafeAreaInsets();
+  const asTab = useContext(TabRootContext) || props.inTab;
+  // Sopra la barra in basso lo spazio di sicurezza è già occupato dalla barra.
+  const insets = { bottom: asTab ? 0 : safe.bottom };
   return (
     <Pressable
       onPress={props.onPress}
@@ -620,33 +649,223 @@ export function EmptyState(props: { icon: IconName; title: string; text?: string
 }
 
 /** Pannello che sale dal basso. */
-export function Sheet(props: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+export function Sheet(props: { visible: boolean; onClose: () => void; title?: string; children: ReactNode; testID?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={props.onClose} />
-      <View
-        style={{
-          backgroundColor: theme.colors.bg,
-          borderTopLeftRadius: radius.lg,
-          borderTopRightRadius: radius.lg,
-          padding: space.lg,
-          paddingBottom: space.lg + insets.bottom,
-          gap: space.md,
-          maxHeight: '88%',
-        }}
-      >
-        <Row>
-          <Txt variant="h2" style={{ flex: 1 }}>
-            {props.title ?? ''}
-          </Txt>
-          <IconButton icon="close" onPress={props.onClose} label="Chiudi" />
-        </Row>
-        <ScrollView contentContainerStyle={{ gap: space.md }} keyboardShouldPersistTaps="handled">
-          {props.children}
-        </ScrollView>
-      </View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={props.onClose} />
+        <View
+          testID={props.testID}
+          style={{
+            backgroundColor: theme.colors.bg,
+            borderTopLeftRadius: radius.lg,
+            borderTopRightRadius: radius.lg,
+            padding: space.lg,
+            paddingBottom: space.lg + insets.bottom,
+            gap: space.md,
+            maxHeight: '88%',
+          }}
+        >
+          <Row>
+            <Txt variant="h2" style={{ flex: 1 }}>
+              {props.title ?? ''}
+            </Txt>
+            <IconButton icon="close" onPress={props.onClose} label="Chiudi" />
+          </Row>
+          <ScrollView contentContainerStyle={{ gap: space.md }} keyboardShouldPersistTaps="handled">
+            {props.children}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+// --- pezzi riusabili dai moduli ---------------------------------------------------------
+
+/** Icona su fondo tenue: il "marchio" di un modulo o di una voce. */
+export function IconTile(props: { icon: IconName; color?: string; size?: number }) {
+  const theme = useTheme();
+  const size = props.size ?? 38;
+  const color = props.color ?? theme.colors.primary;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 3.4,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: alpha(color, 0.15),
+      }}
+    >
+      <Ionicons name={props.icon} size={size * 0.54} color={color} />
+    </View>
+  );
+}
+
+/** Campo "scrivi e invia" in cima a un elenco: resta aperto per aggiungere più cose di fila. */
+export function QuickAddBar(props: {
+  placeholder: string;
+  onSubmit: (text: string) => void;
+  /** Per chi vuole mostrare suggerimenti mentre si scrive. */
+  onChangeText?: (text: string) => void;
+  color?: string;
+  right?: ReactNode;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  const [draft, setDraft] = useState('');
+  const change = (text: string) => {
+    setDraft(text);
+    props.onChangeText?.(text);
+  };
+  const submit = () => {
+    const text = draft.trim();
+    if (!text) return;
+    props.onSubmit(text);
+    change('');
+  };
+  return (
+    <Row>
+      <Input
+        style={{ flex: 1 }}
+        value={draft}
+        onChangeText={change}
+        placeholder={props.placeholder}
+        onSubmitEditing={submit}
+        returnKeyType="done"
+        submitBehavior="submit"
+        testID={props.testID ?? 'quick-add'}
+      />
+      {draft.trim() ? (
+        <IconButton
+          icon="arrow-up-circle"
+          label="OK"
+          onPress={submit}
+          color={props.color ?? theme.colors.primary}
+          testID={`${props.testID ?? 'quick-add'}-submit`}
+        />
+      ) : (
+        props.right
+      )}
+    </Row>
+  );
+}
+
+function ChecklistRow(props: { item: ListItem; color: string; first: boolean }) {
+  const { item } = props;
+  const theme = useTheme();
+  return (
+    <View
+      testID={`list-item-${item.id}`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        paddingVertical: 11,
+        borderTopWidth: props.first ? 0 : StyleSheet.hairlineWidth,
+        borderTopColor: theme.colors.border,
+      }}
+    >
+      <Checkbox checked={item.checked} onToggle={item.onToggle} color={props.color} label={item.title} />
+      <Pressable style={{ flex: 1, gap: 3 }} onPress={item.onPress ?? item.onToggle}>
+        <Txt
+          color={item.checked ? theme.colors.faint : theme.colors.text}
+          style={item.checked ? { textDecorationLine: 'line-through' } : undefined}
+        >
+          {item.title}
+        </Txt>
+        {item.subtitle ? (
+          <Txt variant="small" muted>
+            {item.subtitle}
+          </Txt>
+        ) : null}
+        {item.badges?.length ? (
+          <Row wrap gap={6}>
+            {item.badges.map((b) => (
+              <BadgeView key={b.label} badge={b} />
+            ))}
+          </Row>
+        ) : null}
+      </Pressable>
+      {item.action ? (
+        <IconButton icon={item.action.icon ?? 'ellipsis-horizontal'} label={item.action.label} onPress={item.action.run} color={theme.colors.muted} />
+      ) : null}
+    </View>
+  );
+}
+
+function ChecklistSection(props: { section: ListSection; color: string }) {
+  const { section } = props;
+  const theme = useTheme();
+  const [collapsed, setCollapsed] = useState(section.collapsed ?? false);
+  return (
+    <View style={{ gap: space.sm }}>
+      <Pressable
+        onPress={() => setCollapsed(!collapsed)}
+        hitSlop={6}
+        testID={`list-section-${section.id}`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.xs }}
+      >
+        {section.icon ? <Ionicons name={section.icon} size={14} color={theme.colors.muted} /> : null}
+        <Txt variant="label">
+          {section.title} · {section.items.length}
+        </Txt>
+        <Ionicons name={collapsed ? 'chevron-forward' : 'chevron-down'} size={14} color={theme.colors.faint} />
+      </Pressable>
+      {collapsed ? null : (
+        <Card style={{ paddingVertical: 2, gap: 0 }}>
+          {section.items.map((item, i) => (
+            <ChecklistRow key={item.id} item={item} color={props.color} first={i === 0} />
+          ))}
+        </Card>
+      )}
+    </View>
+  );
+}
+
+/** Elenco a spunte diviso in sezioni richiudibili: lo usano i moduli nelle loro schermate. */
+export function Checklist(props: { sections: ListSection[]; color?: string }) {
+  const theme = useTheme();
+  const color = props.color ?? theme.colors.primary;
+  return (
+    <>
+      {props.sections
+        .filter((s) => s.items.length > 0)
+        .map((s) => (
+          <ChecklistSection key={s.id} section={s} color={color} />
+        ))}
+    </>
+  );
+}
+
+/** "Altre opzioni": tiene nascosti i campi che servono di rado. */
+export function Disclosure(props: { title: string; summary?: string; initiallyOpen?: boolean; children: ReactNode; testID?: string }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(props.initiallyOpen ?? false);
+  return (
+    <View style={{ gap: space.md }}>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        testID={props.testID}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, opacity: pressed ? 0.6 : 1 })}
+      >
+        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={theme.colors.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 15 }}>{props.title}</Text>
+          {!open && props.summary ? (
+            <Txt variant="small" muted numberOfLines={1}>
+              {props.summary}
+            </Txt>
+          ) : null}
+        </View>
+      </Pressable>
+      {open ? props.children : null}
+    </View>
   );
 }

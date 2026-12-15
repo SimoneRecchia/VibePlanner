@@ -79,7 +79,7 @@ function NotificationsSection() {
       <Card>
         <Txt>{t(`settings.notif_${state ?? 'undetermined'}`)}</Txt>
         {state === 'undetermined' ? (
-          <Button label={t('now.notifEnable')} small onPress={() => core.notifications.requestPermission().then(setState)} />
+          <Button label={t('today.notifEnable')} small onPress={() => core.notifications.requestPermission().then(setState)} />
         ) : null}
       </Card>
     </Section>

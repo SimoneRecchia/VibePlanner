@@ -39,6 +39,8 @@ Playwright. Il codice nativo si compila solo su GitHub Actions (workflow **Build
 
 - I moduli (`modules/*`) non si importano mai tra loro: si parlano solo con `ctx.services` e
   `ctx.events` del core, e ogni integrazione deve funzionare anche se l'altro modulo manca.
+- Come si scrive un modulo, dove compare nell'app e quali servizi/eventi offrono quelli esistenti:
+  `docs/moduli.md`. Navigazione: Oggi, una scheda per ciascuno dei primi tre moduli, Altro.
 - La logica sta in `modules/<nome>/src/logic`, senza React Native, così si può testare.
 - Pochi test, solo quelli che servono. Le PR fanno girare solo tipi e test; il workflow di build non
   fa controlli.

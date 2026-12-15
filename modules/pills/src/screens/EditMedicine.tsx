@@ -56,7 +56,7 @@ export const EditMedicineScreen: ModuleScreen = ({ params }) => {
   const [initialStock] = useState(() => (existing ? api.forecast(existing).stock : toNumber(params.stock ?? '')));
   const old = existing?.schedule;
 
-  const [name, setName] = useState(existing?.name ?? '');
+  const [name, setName] = useState(existing?.name ?? params.name ?? '');
   const [detail, setDetail] = useState(existing?.detail ?? '');
   const [unit, setUnit] = useState<UnitKind>(existing?.unit ?? 'tablet');
   const [packageSize, setPackageSize] = useState(existing?.packageSize ? String(existing.packageSize) : '');
@@ -86,7 +86,8 @@ export const EditMedicineScreen: ModuleScreen = ({ params }) => {
     holderCode: existing?.holderCode,
     supply: existing?.supply,
   });
-  const [typed, setTyped] = useState(false);
+  // Arrivando dall'aggiunta rapida il nome c'è già: si cerca subito nella banca dati.
+  const [typed, setTyped] = useState(!existing && !!params.name);
   const [suggestions, setSuggestions] = useState<[string, string][]>([]);
   const [packages, setPackages] = useState<DrugPackage[] | null>(null);
 

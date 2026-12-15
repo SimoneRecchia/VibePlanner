@@ -2,22 +2,26 @@ import { EventBus } from './events';
 import { I18n } from './i18n/i18n';
 import { coreTranslations } from './i18n/translations';
 import { NotificationCenter } from './notifications';
+import { fetchProduct, isProductCode } from './products';
 import type { NotificationPlatform } from './platform/notificationTypes';
 import { DocStore, type StorageBackend } from './store/store';
 import { SyncEngine } from './sync/engine';
 import type {
   CalendarEvent,
   Collection,
+  IconName,
   InstallSuggestion,
   ItemAction,
   Lang,
   LevelItem,
-  ListSource,
   ModuleContext,
   ModuleDefinition,
   ModuleScreen,
   ModuleSettings,
+  ModuleSummary,
   NowItem,
+  ProductInfo,
+  QuickAdd,
   ScanHandler,
   ScanInput,
   SettingDef,
@@ -29,15 +33,23 @@ import type {
 /** Navigazione fornita dall'app: il core non conosce il router. */
 export interface Navigator {
   openModuleScreen(moduleId: string, screen: string, params?: Record<string, string>, replace?: boolean): void;
+  /** Schermata principale del modulo: la sua scheda nella barra in basso, se ne ha una. */
+  openModuleHome(moduleId: string): void;
   back(): void;
-  openScanner(): void;
+  /** `moduleId`: il modulo da cui si apre il lettore, che avrà la precedenza sul codice letto. */
+  openScanner(moduleId?: string): void;
+  openModuleSettings(moduleId: string): void;
+  openCalendar(day?: string): void;
   openUrl(url: string): void;
 }
 
 const noNavigator: Navigator = {
   openModuleScreen() {},
+  openModuleHome() {},
   back() {},
   openScanner() {},
+  openModuleSettings() {},
+  openCalendar() {},
   openUrl() {},
 };
 
@@ -63,7 +75,9 @@ interface ActiveModule {
   screens: Record<string, ModuleScreen>;
   home: string | null;
   now: ((now: Date) => NowItem[])[];
-  lists: ListSource[];
+  summaries: ((now: Date) => ModuleSummary | undefined)[];
+  quickAdds: QuickAdd[];
+  related: ((text: string) => ItemAction[])[];
   calendar: ((from: Date, to: Date) => CalendarEvent[])[];
   scanners: ScanHandler[];
   levels: ((now: Date) => LevelItem[])[];
@@ -245,12 +259,44 @@ export class Core {
     return [...this.catalog.values()];
   }
 
+  /** Moduli attivi nell'ordine scelto dall'utente (quello in cui compaiono nell'app). */
+  private ordered(): ActiveModule[] {
+    const out: ActiveModule[] = [];
+    for (const id of this.installedIds()) {
+      const mod = this.active.get(id);
+      if (mod) out.push(mod);
+    }
+    return out;
+  }
+
   installedModules(): ModuleDefinition[] {
-    return [...this.active.values()].map((m) => m.def);
+    return this.ordered().map((m) => m.def);
+  }
+
+  /** Sposta un modulo più su o più giù nell'ordine: i primi finiscono nella barra in basso. */
+  moveModule(id: string, delta: -1 | 1) {
+    const ids = this.installedIds();
+    const from = ids.indexOf(id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    this.meta.put('installed', { ids });
+  }
+
+  /** I moduli che hanno un posto fisso nella barra in basso. */
+  tabModules(max = 3): ModuleDefinition[] {
+    return this.ordered()
+      .filter((m) => m.home)
+      .slice(0, max)
+      .map((m) => m.def);
   }
 
   moduleName(id: string): string {
     return this.i18n.t(id, 'name');
+  }
+
+  iconOf(id: string): IconName | undefined {
+    return this.catalog.get(id)?.manifest.icon;
   }
 
   /** Installa il modulo e, prima, quelli da cui dipende. Restituisce false se una dipendenza manca. */
@@ -292,7 +338,9 @@ export class Core {
       screens: {},
       home: null,
       now: [],
-      lists: [],
+      summaries: [],
+      quickAdds: [],
+      related: [],
       calendar: [],
       scanners: [],
       levels: [],
@@ -351,6 +399,7 @@ export class Core {
 
     return {
       id,
+      color: mod.def.manifest.color,
       t: (key, params) => core.i18n.t(id, key, params),
       lang: () => core.i18n.lang,
       collection: (name) => core.store.collection(`${id}/${name}`),
@@ -386,15 +435,21 @@ export class Core {
         open: (screen, params) => core.navigator.openModuleScreen(id, screen, strParams(params)),
         replace: (screen, params) => core.navigator.openModuleScreen(id, screen, strParams(params), true),
         back: () => core.navigator.back(),
-        openScanner: () => core.navigator.openScanner(),
+        openScanner: () => core.navigator.openScanner(mod.scanners.length ? id : undefined),
+        openSettings: () => core.navigator.openModuleSettings(id),
+        openCalendar: (day) => core.navigator.openCalendar(day),
         openUrl: (url) => core.navigator.openUrl(url),
       },
+      products: { lookup: (code) => core.lookupProduct(code) },
       registerScreens(screens, home) {
         mod.screens = screens;
         mod.home = home;
       },
       contributeNow: (p) => void mod.now.push(p),
-      contributeList: (s) => void mod.lists.push(s),
+      contributeSummary: (p) => void mod.summaries.push(p),
+      contributeQuickAdd: (q) => void mod.quickAdds.push(q),
+      contributeRelated: (p) => void mod.related.push(p),
+      related: (text) => core.relatedFor(text, id),
       contributeCalendar: (p) => void mod.calendar.push(p),
       contributeScanner: (h) => void mod.scanners.push(h),
       contributeLevels: (p) => void mod.levels.push(p),
@@ -423,7 +478,7 @@ export class Core {
 
   private collect<T>(pick: (m: ActiveModule) => T[]): Owned<T>[] {
     const out: Owned<T>[] = [];
-    for (const m of this.active.values()) {
+    for (const m of this.ordered()) {
       const { id, color } = m.def.manifest;
       for (const item of this.guard(id, () => pick(m), [])) {
         out.push({ ...item, moduleId: id, color: (item as { color?: string }).color ?? color });
@@ -436,8 +491,56 @@ export class Core {
     return this.collect((m) => m.now.flatMap((p) => p(now))).sort((a, b) => b.score - a.score);
   }
 
-  listSources(): Owned<ListSource>[] {
-    return this.collect((m) => m.lists);
+  /** Lo stato di un modulo in due parole, se il modulo lo dichiara. */
+  summaryOf(id: string, now = new Date(this.clock())): ModuleSummary | undefined {
+    const mod = this.active.get(id);
+    if (!mod) return undefined;
+    for (const provider of mod.summaries) {
+      const summary = this.guard(id, () => provider(now), undefined);
+      if (summary) return summary;
+    }
+    return undefined;
+  }
+
+  quickAdds(): Owned<QuickAdd>[] {
+    return this.collect((m) => m.quickAdds);
+  }
+
+  scanHandlers(): Owned<ScanHandler>[] {
+    return this.collect((m) => m.scanners);
+  }
+
+  /** Azioni che gli altri moduli offrono per un testo libero (vedi `contributeRelated`). */
+  relatedFor(text: string, exceptId?: string): ItemAction[] {
+    if (!text.trim()) return [];
+    const out: ItemAction[] = [];
+    for (const m of this.ordered()) {
+      const id = m.def.manifest.id;
+      if (id === exceptId) continue;
+      for (const provider of m.related) out.push(...this.guard(id, () => provider(text), []));
+    }
+    return out;
+  }
+
+  private productJobs = new Map<string, Promise<ProductInfo | undefined>>();
+
+  /** Prodotto da codice a barre: prima la memoria del telefono, poi Open Food Facts. */
+  lookupProduct(code: string): Promise<ProductInfo | undefined> {
+    const clean = code.trim();
+    if (!isProductCode(clean)) return Promise.resolve(undefined);
+    const running = this.productJobs.get(clean);
+    if (running) return running;
+    const job = (async () => {
+      const key = `core/product/${clean}`;
+      const cached = await this.backend.cacheGet(key).catch(() => undefined);
+      if (cached) return JSON.parse(cached) as ProductInfo;
+      const found = await fetchProduct(clean).catch(() => undefined);
+      if (found) await this.backend.cacheSet(key, JSON.stringify(found)).catch(() => undefined);
+      return found;
+    })();
+    this.productJobs.set(clean, job);
+    void job.finally(() => this.productJobs.delete(clean));
+    return job;
   }
 
   calendarEvents(from: Date, to: Date): Owned<CalendarEvent>[] {
@@ -462,22 +565,26 @@ export class Core {
   }
 
   /** Quali schermate comuni hanno senso con i moduli installati. */
-  surfaces(): { list: boolean; calendar: boolean; scanner: boolean } {
+  surfaces(): { calendar: boolean; scanner: boolean } {
     const mods = [...this.active.values()];
     return {
-      list: mods.some((m) => m.lists.length > 0),
       calendar: mods.some((m) => m.calendar.length > 0),
       scanner: mods.some((m) => m.scanners.length > 0),
     };
   }
 
-  /** Smista un codice letto al modulo che lo riconosce meglio. */
-  dispatchScan(scan: ScanInput): boolean {
+  /**
+   * Smista un codice letto al modulo che lo riconosce meglio.
+   * Se il lettore è stato aperto da un modulo (`preferId`) e quel modulo lo riconosce, va a lui.
+   */
+  dispatchScan(scan: ScanInput, preferId?: string): boolean {
     let best: { handler: ScanHandler; score: number; moduleId: string } | null = null;
     for (const m of this.active.values()) {
+      const moduleId = m.def.manifest.id;
       for (const handler of m.scanners) {
-        const score = this.guard(m.def.manifest.id, () => handler.match(scan), 0);
-        if (score > 0 && (!best || score > best.score)) best = { handler, score, moduleId: m.def.manifest.id };
+        let score = this.guard(moduleId, () => handler.match(scan), 0);
+        if (score > 0 && moduleId === preferId) score += 1000;
+        if (score > 0 && (!best || score > best.score)) best = { handler, score, moduleId };
       }
     }
     if (!best) return false;

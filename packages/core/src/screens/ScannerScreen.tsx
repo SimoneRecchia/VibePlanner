@@ -1,10 +1,10 @@
-import { useIsFocused } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { useCore, useT } from '../react';
+import { useCore, useCoreVersion, useT } from '../react';
 import type { ScanInput } from '../types';
-import { Button, Card, IconButton, Input, Row, Screen, Txt } from '../ui/components';
+import { Button, Card, Choice, IconButton, Input, Row, Screen, Txt } from '../ui/components';
 import { space, useTheme } from '../ui/theme';
 import { cameraAvailable, ScannerCamera } from './ScannerCamera';
 
@@ -13,6 +13,11 @@ export function ScannerScreen() {
   const core = useCore();
   const t = useT();
   const theme = useTheme();
+  useCoreVersion();
+  // Aperto da un modulo, il lettore dà la precedenza a quel modulo; si può cambiare qui.
+  const { module } = useLocalSearchParams<{ module?: string }>();
+  const handlers = core.scanHandlers();
+  const [target, setTarget] = useState(module && handlers.some((h) => h.moduleId === module) ? module : 'auto');
   const [torch, setTorch] = useState(false);
   const [manual, setManual] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -31,7 +36,7 @@ export function ScannerScreen() {
     // La fotocamera rilegge lo stesso codice molte volte al secondo.
     if (scan.data === last.current.data && now - last.current.at < 3000) return;
     last.current = { data: scan.data, at: now };
-    setMessage(core.dispatchScan(scan) ? null : t('scanner.unknown'));
+    setMessage(core.dispatchScan(scan, target === 'auto' ? undefined : target) ? null : t('scanner.unknown'));
   };
 
   return (
@@ -44,6 +49,17 @@ export function ScannerScreen() {
         ) : undefined
       }
     >
+      {handlers.length > 1 ? (
+        <Choice
+          value={target}
+          options={[
+            { value: 'auto', label: t('scanner.auto') },
+            ...handlers.map((h) => ({ value: h.moduleId, label: core.moduleName(h.moduleId), icon: core.iconOf(h.moduleId) })),
+          ]}
+          onChange={setTarget}
+          testID="scanner-target"
+        />
+      ) : null}
       {cameraAvailable ? (
         <View style={{ flex: 1 }}>{focused ? <ScannerCamera torch={torch} onScan={onScan} /> : null}</View>
       ) : (

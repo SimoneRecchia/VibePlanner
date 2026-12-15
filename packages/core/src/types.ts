@@ -158,27 +158,48 @@ export interface ListItem {
   checked: boolean;
   badges?: Badge[];
   onToggle(): void;
+  /** Tocco sulla riga; se manca, la riga spunta come la casella. */
   onPress?(): void;
+  /** Pulsantino a destra della riga. */
+  action?: ItemAction;
 }
 
 export interface ListSection {
   id: string;
   title: string;
+  icon?: IconName;
   items: ListItem[];
   collapsed?: boolean;
 }
 
-export interface ListSource {
+/** Lo stato di un modulo in due parole ("3 per oggi", "Tutto a posto"): compare accanto al suo nome. */
+export interface ModuleSummary {
+  text: string;
+  tone?: Tone;
+  /** Numero da mettere in evidenza sulla scheda del modulo (es. cose in ritardo). */
+  badge?: number;
+}
+
+/** Aggiunta rapida dalla schermata Oggi: una riga di testo che il modulo trasforma in un suo elemento. */
+export interface QuickAdd {
   id: string;
-  title: string;
-  icon: IconName;
-  sections(now: Date): ListSection[];
-  /** Aggiunta rapida dal campo di testo in cima alla lista. */
-  quickAdd?(text: string): void;
-  quickAddPlaceholder?: string;
-  /** Aggiunta completa (apre il modulo). */
-  onAdd?(): void;
-  emptyText?: string;
+  /** Cosa si aggiunge, al singolare: "Impegno", "Da comprare"… */
+  label: string;
+  icon?: IconName;
+  placeholder?: string;
+  /** Crea subito l'elemento dal testo. Se manca, il testo viene passato a `form`. */
+  add?(text: string): void;
+  /** Apre la scheda completa del modulo, per chi vuole inserire i dettagli. */
+  form?(text: string): void;
+}
+
+/** Prodotto riconosciuto da un codice a barre (Open Food Facts). */
+export interface ProductInfo {
+  code: string;
+  name: string;
+  brand?: string;
+  /** Formato scritto sulla confezione, es. "500 g". */
+  quantity?: string;
 }
 
 export interface CalendarEvent {
@@ -241,6 +262,8 @@ export interface InstallSuggestion {
 
 export interface ModuleContext {
   readonly id: string;
+  /** Il colore del modulo (dal manifest), per pulsanti e spunte delle sue schermate. */
+  readonly color: string;
   t(key: string, params?: TParams): string;
   readonly lang: () => Lang;
 
@@ -278,13 +301,33 @@ export interface ModuleContext {
     open(screen: string, params?: Record<string, string | number | undefined>): void;
     replace(screen: string, params?: Record<string, string | number | undefined>): void;
     back(): void;
+    /** Apre il lettore di codici, già impostato su questo modulo se ne ha uno suo. */
     openScanner(): void;
+    /** Apre le impostazioni di questo modulo. */
+    openSettings(): void;
+    /** Apre il calendario comune, sul giorno indicato. */
+    openCalendar(day?: string): void;
     openUrl(url: string): void;
+  };
+
+  /** Cerca un prodotto dal codice a barre (serve la rete; i risultati restano in memoria sul telefono). */
+  readonly products: {
+    lookup(code: string): Promise<ProductInfo | undefined>;
   };
 
   registerScreens(screens: Record<string, ModuleScreen>, home: string): void;
   contributeNow(provider: (now: Date) => NowItem[]): void;
-  contributeList(source: ListSource): void;
+  /** Lo stato del modulo in due parole, mostrato nella schermata Oggi. */
+  contributeSummary(provider: (now: Date) => ModuleSummary | undefined): void;
+  /** Voce dell'aggiunta rapida comune. */
+  contributeQuickAdd(quickAdd: QuickAdd): void;
+  /**
+   * Azioni che questo modulo offre a partire da un testo libero scritto altrove
+   * (es. un impegno "fare la spesa" → "Apri la lista della spesa").
+   */
+  contributeRelated(provider: (text: string) => ItemAction[]): void;
+  /** Le azioni offerte dagli altri moduli installati per quel testo. */
+  related(text: string): ItemAction[];
   contributeCalendar(provider: (from: Date, to: Date) => CalendarEvent[]): void;
   contributeScanner(handler: ScanHandler): void;
   contributeLevels(provider: (now: Date) => LevelItem[]): void;

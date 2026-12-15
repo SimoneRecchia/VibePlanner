@@ -2,27 +2,23 @@ import {
   addDaysKey,
   atTime,
   DAY_MS,
-  daysBetween,
   formatDay,
   fromDateKey,
   todayKey,
   toDateKey,
-  type Badge,
   type CalendarEvent,
-  type Doc,
-  type ListItem,
-  type ListSection,
   type ModuleContext,
   type ModuleDefinition,
+  type ModuleSummary,
   type NotificationSpec,
   type Tip,
 } from '@vibeplanner/core';
 
 import { tasksApi, type TasksApi, type TasksService } from './api';
 import { translations } from './i18n';
+import { buildSections } from './list';
 import { parseQuickAdd } from './logic/quickAdd';
-import { deadline, findOverload, progress, scoreTask, type Scored } from './logic/score';
-import type { Task } from './logic/types';
+import { deadline, findOverload, progress, scoreTask } from './logic/score';
 import { EditTaskScreen } from './screens/EditTask';
 import { GuideScreen } from './screens/Guide';
 import { HomeScreen } from './screens/Home';
@@ -35,89 +31,6 @@ const MODULE_HINTS: { moduleId: string; pattern: RegExp }[] = [
   { moduleId: 'shopping', pattern: /\bspesa\b|supermercato|grocer/i },
   { moduleId: 'pantry', pattern: /dispensa|pantry/i },
 ];
-
-function badgesFor(ctx: ModuleContext, task: Doc<Task>, now: number): Badge[] {
-  const badges: Badge[] = [];
-  if (task.due) {
-    const days = daysBetween(now, fromDateKey(task.due));
-    const label = formatDay(fromDateKey(task.due), ctx.lang(), now) + (task.dueTime ? ` ${task.dueTime}` : '');
-    badges.push({
-      label,
-      icon: 'flag-outline',
-      tone: task.done ? 'normal' : days < 0 ? 'danger' : days === 0 ? 'warning' : 'normal',
-    });
-  }
-  badges.push({ label: ctx.t(`duration.${task.duration}`), icon: 'hourglass-outline' });
-  if (task.priority === 3) badges.push({ label: ctx.t('priority.3'), icon: 'alert-circle-outline', tone: 'danger' });
-  if (task.steps?.length) {
-    badges.push({ label: `${task.steps.filter((s) => s.done).length}/${task.steps.length}`, icon: 'list-outline', tone: 'info' });
-  }
-  if (task.repeat) badges.push({ label: ctx.t('repeat.badge'), icon: 'repeat-outline' });
-  return badges;
-}
-
-function buildSections(ctx: ModuleContext, api: TasksApi, nowDate: Date): ListSection[] {
-  const now = nowDate.getTime();
-  const today = toDateKey(now);
-  const weekEnd = addDaysKey(today, 7);
-  const focusMin = api.focusMin();
-  const groups: Record<string, { scored: Scored; item: ListItem }[]> = {
-    overdue: [],
-    today: [],
-    week: [],
-    later: [],
-    noDate: [],
-    notYet: [],
-  };
-  const done: Doc<Task>[] = [];
-
-  const toItem = (task: Doc<Task>, subtitle?: string): ListItem => ({
-    id: task.id,
-    title: task.title,
-    subtitle,
-    checked: task.done,
-    badges: badgesFor(ctx, task, now),
-    onToggle: () => (task.done ? api.reopen(task.id) : api.complete(task.id)),
-    onPress: () => ctx.nav.open('edit', { id: task.id }),
-  });
-
-  for (const task of api.col.all()) {
-    if (task.done) {
-      done.push(task);
-      continue;
-    }
-    const scored = scoreTask(task, now, focusMin);
-    const dl = deadline(task);
-    const plannedDay = task.planned ? toDateKey(task.planned) : undefined;
-    let group: keyof typeof groups;
-    if (dl !== undefined && dl < now) group = 'overdue';
-    else if (task.start && task.start > today) group = 'notYet';
-    else if (task.due === today || plannedDay === today || (scored.latestStart && scored.latestStart <= today)) group = 'today';
-    else if (task.due && task.due <= weekEnd) group = 'week';
-    else if (task.due) group = 'later';
-    else group = 'noDate';
-    // In "Oggi" spieghiamo perché una cosa che scade più avanti è già qui.
-    const explain = group === 'today' && task.due !== today ? api.reasonText(scored) : undefined;
-    groups[group].push({ scored, item: toItem(task, explain) });
-  }
-
-  const sections: ListSection[] = (Object.keys(groups) as (keyof typeof groups)[]).map((id) => ({
-    id,
-    title: ctx.t(`sections.${id}`),
-    collapsed: id === 'notYet',
-    items: groups[id].sort((a, b) => b.scored.score - a.scored.score).map((x) => x.item),
-  }));
-  sections.push({
-    id: 'done',
-    title: ctx.t('sections.done'),
-    collapsed: true,
-    items: done
-      .sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0))
-      .slice(0, 30)
-      .map((t) => toItem(t)),
-  });
-  return sections;
-}
 
 function buildCalendar(ctx: ModuleContext, api: TasksApi, from: Date, to: Date): CalendarEvent[] {
   const events: CalendarEvent[] = [];
@@ -162,6 +75,17 @@ function buildCalendar(ctx: ModuleContext, api: TasksApi, from: Date, to: Date):
     }
   }
   return events;
+}
+
+/** Due parole sullo stato degli impegni: prima i ritardi, poi quelli di oggi. */
+function buildSummary(ctx: ModuleContext, api: TasksApi, now: Date): ModuleSummary {
+  const count = (id: string, sections = buildSections(ctx, api, now)) => sections.find((s) => s.id === id)?.items.length ?? 0;
+  const overdue = count('overdue');
+  if (overdue) return { text: ctx.t('summary.overdue', { count: overdue }), tone: 'danger', badge: overdue };
+  const today = count('today');
+  if (today) return { text: ctx.t('summary.today', { count: today }), tone: 'warning', badge: today };
+  const open = api.col.all().filter((t) => !t.done).length;
+  return open ? { text: ctx.t('summary.open', { count: open }) } : { text: ctx.t('summary.none'), tone: 'success' };
 }
 
 function buildNotifications(ctx: ModuleContext, api: TasksApi): NotificationSpec[] {
@@ -333,20 +257,20 @@ export const tasksModule: ModuleDefinition = {
           tone: s.tone,
           icon: s.task.duration === 'xs' ? 'flash-outline' : s.task.external ? 'link-outline' : 'checkbox-outline',
           primary: { label: ctx.t('actions.done'), icon: 'checkmark', run: () => api.complete(s.task.id) },
-          secondary: [{ label: ctx.t('actions.snooze'), icon: 'time-outline', run: () => api.snooze(s.task.id) }],
+          // Se un altro modulo ha qualcosa a che fare con questo impegno ("fare la spesa" → la lista), lo offriamo qui.
+          secondary: [...ctx.related(s.task.title).slice(0, 1), { label: ctx.t('actions.snooze'), icon: 'time-outline', run: () => api.snooze(s.task.id) }],
           onPress: () => ctx.nav.open('edit', { id: s.task.id }),
         })),
     );
 
-    ctx.contributeList({
-      id: 'tasks',
-      title: ctx.t('list.title'),
+    ctx.contributeSummary((now) => buildSummary(ctx, api, now));
+    ctx.contributeQuickAdd({
+      id: 'task',
+      label: ctx.t('quick.label'),
       icon: 'checkbox-outline',
-      sections: (now) => buildSections(ctx, api, now),
-      quickAddPlaceholder: ctx.t('list.quickAdd'),
-      quickAdd: (text) => void api.add(parseQuickAdd(text, Date.now())),
-      onAdd: () => ctx.nav.open('edit'),
-      emptyText: ctx.t('list.empty'),
+      placeholder: ctx.t('list.quickAdd'),
+      add: (text) => void api.add(parseQuickAdd(text, Date.now())),
+      form: (text) => ctx.nav.open('edit', text ? { title: text } : undefined),
     });
 
     ctx.contributeCalendar((from, to) => buildCalendar(ctx, api, from, to));

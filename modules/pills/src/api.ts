@@ -33,6 +33,12 @@ export interface TasksLike {
   removeExternal(source: string, key: string): void;
 }
 
+/** Servizio "shopping" (modulo Spesa) visto da qui. */
+export interface ShoppingLike {
+  upsertExternal(input: { source: string; key: string; name: string; qty?: number; category?: string; due?: DateKey; note?: string }): string;
+  removeExternal(source: string, key: string): void;
+}
+
 export interface PillsApi {
   meds: Collection<Medicine>;
   logs: Collection<IntakeLog>;
@@ -63,6 +69,7 @@ export interface PillsApi {
   setStock(id: string, units: number): void;
   findByCode(parsed: ParsedScan): Doc<Medicine> | undefined;
   tasks(): TasksLike | undefined;
+  shopping(): ShoppingLike | undefined;
 }
 
 const PRESCRIPTION: Supply[] = ['rx', 'rxOnce', 'rxSpecial', 'rxSpecialist', 'hospital'];
@@ -191,6 +198,7 @@ function create(ctx: ModuleContext): PillsApi {
       for (const entry of logs.all()) if (entry.medId === id) logs.remove(entry.id);
       meds.remove(id);
       api.tasks()?.removeExternal('pills', `restock:${id}`);
+      api.shopping()?.removeExternal('pills', `restock:${id}`);
     },
 
     addStock(id, units, batch, opts) {
@@ -223,6 +231,7 @@ function create(ctx: ModuleContext): PillsApi {
     },
 
     tasks: () => (ctx.modules.isInstalled('tasks') ? ctx.services.get<TasksLike>('tasks') : undefined),
+    shopping: () => (ctx.modules.isInstalled('shopping') ? ctx.services.get<ShoppingLike>('shopping') : undefined),
   };
   return api;
 }

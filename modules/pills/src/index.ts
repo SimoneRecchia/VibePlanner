@@ -46,8 +46,16 @@ function restockTarget(ctx: ModuleContext, api: PillsApi): 'shopping' | 'tasks' 
 function bought(ctx: ModuleContext, api: PillsApi, med: Doc<Medicine>, quiet = false) {
   const update = () => ctx.nav.open('med', { id: med.id, update: '1' });
   if (med.packageSize) api.addStock(med.id, med.packageSize);
-  else if (quiet) ctx.toast(ctx.t('restock.updateStock', { name: med.name }), { label: ctx.t('restock.update'), run: update });
-  else update();
+  else if (quiet) {
+    // Non si sa quante unità ha la confezione: resta da dire la scorta, senza richiederla di nuovo alla lista.
+    api.meds.update(med.id, { boughtAt: Date.now() });
+    ctx.toast(ctx.t('restock.updateStock', { name: med.name }), { label: ctx.t('restock.update'), run: update });
+  } else update();
+}
+
+/** Comprata da poco, in attesa che l'utente dica quante unità ha adesso. */
+function awaitingStock(med: Medicine, now: number): boolean {
+  return !!med.boughtAt && med.boughtAt > med.stockAt && now - med.boughtAt < 3 * DAY_MS;
 }
 
 function buildNow(ctx: ModuleContext, api: PillsApi, nowDate: Date): NowItem[] {
@@ -93,7 +101,18 @@ function buildNow(ctx: ModuleContext, api: PillsApi, nowDate: Date): NowItem[] {
     const f = api.forecast(med, now);
     const open = () => ctx.nav.open('med', { id: med.id });
     // Se il riacquisto è già nella lista della spesa o tra gli impegni, qui sarebbe un doppione.
-    if (f.status !== 'ok' && !elsewhere) {
+    if (f.status !== 'ok' && awaitingStock(med, now)) {
+      items.push({
+        id: `stock:${med.id}`,
+        title: ctx.t('restock.updateStock', { name: med.name }),
+        reason: api.statusLine(med, f, now),
+        score: 70,
+        tone: 'info',
+        icon: 'create-outline',
+        primary: { label: ctx.t('restock.update'), icon: 'create-outline', run: () => ctx.nav.open('med', { id: med.id, update: '1' }) },
+        onPress: open,
+      });
+    } else if (f.status !== 'ok' && !elsewhere) {
       items.push({
         id: `restock:${med.id}`,
         title: ctx.t(api.needsPrescription(med) ? 'restock.nowTitleRx' : 'restock.nowTitle', { name: med.name }),
@@ -316,7 +335,7 @@ function syncRestock(ctx: ModuleContext, api: PillsApi) {
   for (const med of api.meds.all()) {
     const key = `restock:${med.id}`;
     const f = med.paused ? undefined : api.forecast(med, now);
-    const needed = !!f && f.status !== 'ok';
+    const needed = !!f && f.status !== 'ok' && !awaitingStock(med, now);
     const rx = api.needsPrescription(med);
     // Da fare entro l'ultimo giorno coperto dalla scorta.
     const due = f?.runOutAt ? toDateKey(Math.max(now, f.runOutAt - DAY_MS)) : undefined;

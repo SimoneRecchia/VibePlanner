@@ -555,8 +555,14 @@ export class Core {
     return this.collect((m) => m.tips.flatMap((p) => p(now)));
   }
 
+  /** L'utente ha detto "non ora" a un suggerimento: non glielo riproponiamo. */
+  dismissSuggestion(moduleId: string) {
+    const dismissed = (this.meta.get('suggestions')?.dismissed as string[] | undefined) ?? [];
+    this.meta.put('suggestions', { dismissed: [...new Set([...dismissed, moduleId])] });
+  }
+
   suggestions(): Owned<InstallSuggestion>[] {
-    const seen = new Set<string>();
+    const seen = new Set<string>((this.meta.get('suggestions')?.dismissed as string[] | undefined) ?? []);
     return this.collect((m) => m.suggestions.flatMap((p) => p())).filter((s) => {
       if (!this.catalog.has(s.moduleId) || this.active.has(s.moduleId) || seen.has(s.moduleId)) return false;
       seen.add(s.moduleId);

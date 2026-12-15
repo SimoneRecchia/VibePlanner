@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCore, useCoreVersion, useT, useTheme, type IconName } from '@vibeplanner/core';
 import { Redirect, Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const icon = (name: IconName) =>
   function TabIcon({ color, size }: { color: ColorValue; size: number }) {
@@ -15,6 +16,7 @@ export default function TabsLayout() {
   const core = useCore();
   const t = useT();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   useCoreVersion();
 
   if (!core.onboarded) return <Redirect href="/onboarding" />;
@@ -29,7 +31,9 @@ export default function TabsLayout() {
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.muted,
-        tabBarStyle: { backgroundColor: theme.colors.card, borderTopColor: theme.colors.border },
+        // Icona più etichetta non stanno nell'altezza standard: senza spazio le lettere con la gamba (g, p) vengono tagliate.
+        tabBarLabelStyle: { fontSize: 11, lineHeight: 15 },
+        tabBarStyle: { height: 58 + insets.bottom, backgroundColor: theme.colors.card, borderTopColor: theme.colors.border },
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.today'), tabBarIcon: icon('today-outline'), tabBarButtonTestID: 'tab-today' }} />

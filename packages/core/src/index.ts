@@ -5,6 +5,7 @@ export { CoreProvider, createAppCore } from './provider';
 export { useCollection, useCore, useCoreVersion, useLang, useModule, useSetting, useT } from './react';
 export * from './time';
 export { isProductCode } from './products';
+export * from './text';
 export * from './ui/components';
 export * from './ui/pickers';
 export { alpha, radius, space, toneColor, useTheme, type Theme } from './ui/theme';

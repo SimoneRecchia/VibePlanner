@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { translations as deadlines } from '../modules/deadlines/src/i18n';
+import { translations as habits } from '../modules/habits/src/i18n';
+import { translations as pantry } from '../modules/pantry/src/i18n';
 import { translations as pills } from '../modules/pills/src/i18n';
+import { translations as shopping } from '../modules/shopping/src/i18n';
 import { translations as tasks } from '../modules/tasks/src/i18n';
 import { coreTranslations } from '../packages/core/src/i18n/translations';
 import type { StoredDoc } from '../packages/core/src/store/store';
@@ -38,6 +42,10 @@ describe('traduzioni', () => {
     ['core', coreTranslations],
     ['impegni', tasks],
     ['medicine', pills],
+    ['spesa', shopping],
+    ['dispensa', pantry],
+    ['scadenze', deadlines],
+    ['abitudini', habits],
   ])('%s: italiano e inglese hanno le stesse voci', (_name, t) => {
     expect(keys(t.en).sort()).toEqual(keys(t.it).sort());
   });

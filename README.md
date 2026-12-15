@@ -6,29 +6,38 @@ in una cartella privata del tuo Google Drive.
 
 ## Moduli
 
-**Impegni** – ci metti dentro quello che devi fare (scadenza, quanto tempo richiede, importanza,
-passi) e l'app ti dice da cosa partire e perché. L'ordine non è una semplice lista per data: tiene
-conto del tempo che serve davvero (stima + 50% di margine, perché le stime sono quasi sempre
-ottimistiche), calcola entro quando *iniziare*, non solo quando finire, e ti propone un consiglio
-alla volta con la fonte da cui viene (Steel 2007, Gollwitzer e Sheeran 2006, Buehler e altri 1994…).
-La guida completa è dentro al modulo.
+Ogni servizio ha la sua scheda in basso; **Oggi** li mette insieme (cosa fare adesso, la settimana,
+un pulsante "+" che aggiunge a qualsiasi modulo) e **Altro** contiene calendario, lettore di codici,
+catalogo e ordine dei moduli.
 
-**Medicine** – tiene il conto delle scorte di medicine e integratori e ti avvisa prima che finiscano;
-se vuoi ti ricorda anche di prenderle. L'anticipo dell'avviso è calcolato da quanto ne usi, da quanto
-dura una confezione e da quanto è difficile procurarsela (ricetta, farmaco carente), e si può cambiare.
-Le confezioni si aggiungono inquadrando il codice a barre: l'app riconosce il farmaco e quante unità
-contiene, e di default chiede conferma (utile per le confezioni già aperte).
+| Modulo | A cosa serve |
+| --- | --- |
+| **Impegni** | Quello che devi fare, in ordine di cosa conviene iniziare (tempo che serve davvero, scadenza, importanza), con un consiglio alla volta e la sua fonte. |
+| **Spesa** | La lista della spesa: scrivi "latte, 2 pane", si ordina per reparto, spunti al supermercato (anche col codice a barre) e chiudi con "Spesa finita". Puoi scegliere il giorno della spesa, anche ogni settimana. |
+| **Medicine** | Scorte di medicine e integratori, avviso prima che finiscano, promemoria di assunzione, confezioni dal codice a barre (banca dati AIFA). |
+| **Dispensa** | Cosa c'è in casa e quando scade: prodotti a mano, col codice a barre (Open Food Facts) o caricati dalla spesa appena fatta. |
+| **Scadenze** | Bollette, documenti, abbonamenti, garanzie, ricorrenze: avvisi in anticipo e rinnovi che si ripetono. |
+| **Abitudini** | Poche abitudini da spuntare ogni giorno, con la serie di giorni e un promemoria. |
 
-I due moduli non dipendono l'uno dall'altro. Se sono installati entrambi, una medicina che sta finendo
-diventa anche un impegno ("Compra …") che si chiude da solo quando aggiorni la scorta.
+Nessun modulo dipende da un altro, ma quelli installati si aiutano:
+
+- una medicina che sta finendo entra nella lista della spesa (reparto Farmacia) o, senza Spesa, diventa
+  un impegno; a "Spesa finita" la scorta si aggiorna;
+- un prodotto finito in dispensa entra nella lista della spesa; a "Spesa finita" l'app chiede cosa
+  caricare in dispensa (si sceglie, si corregge, si aggiunge altro);
+- il giorno della spesa diventa un impegno "Fare la spesa" e compare sul calendario; un impegno che
+  parla di spesa, farmacia o bollette porta con un tocco al modulo giusto;
+- chi usa un modulo propone quello che lo completa, e si può dire "non ora".
+
+Come scrivere un modulo e quali servizi offrono quelli esistenti: [`docs/moduli.md`](docs/moduli.md).
 
 ## Com'è fatto
 
 ```
 apps/mobile        l'app Expo: navigazione, widget, accesso a Google, catalogo dei moduli
 packages/core      il nucleo: dati, sincronizzazione, notifiche, traduzioni, schermate condivise
-modules/tasks      modulo Impegni
-modules/pills      modulo Medicine
+modules/<nome>     un modulo per cartella: tasks, shopping, pills, pantry, deadlines, habits
+docs/moduli.md     come si scrive un modulo, servizi ed eventi di quelli esistenti
 tools/drugdb       costruisce la banca dati dei farmaci dagli open data AIFA
 tests              i pochi test che contano (logica di ordinamento, scorte, codici a barre, sync)
 ```
@@ -37,8 +46,9 @@ Il nucleo non conosce i moduli. Ogni modulo riceve un contesto (`ModuleContext`)
 
 - salva i suoi dati in raccolte separate (`ctx.collection`), sincronizzate senza che debba pensarci;
 - programma notifiche (`ctx.notifications`) e legge le sue impostazioni (`ctx.settings`);
-- contribuisce alle **schermate condivise**: *Adesso*, *Lista*, *Calendario*, lettore di codici,
-  widget. Una schermata condivisa compare solo se almeno un modulo installato la usa;
+- ha la sua scheda e contribuisce alle **parti comuni**: *Oggi* (riepilogo, cose da fare adesso,
+  aggiunta rapida), calendario, lettore di codici, widget. Una parte comune compare solo se almeno
+  un modulo installato la usa;
 - parla con gli altri moduli solo attraverso servizi ed eventi (`ctx.services`, `ctx.events`):
   `ctx.services.get('tasks')` restituisce `undefined` se Impegni non è installato, e l'integrazione
   semplicemente non si attiva;
@@ -51,7 +61,7 @@ Il nucleo non conosce i moduli. Ogni modulo riceve un contesto (`ModuleContext`)
    `ModuleDefinition` (manifest, traduzioni it/en, `setup(ctx)`).
 2. Aggiungilo all'elenco in `apps/mobile/src/modules.ts` e alle dipendenze di `apps/mobile/package.json`.
 3. Pubblica: se il modulo è solo JavaScript basta un aggiornamento OTA (vedi sotto) e chi ha già
-   l'app lo trova nella scheda *Moduli* senza passare dagli store. Serve una nuova versione sugli
+   l'app lo trova in *Altro → Aggiungi moduli* senza passare dagli store. Serve una nuova versione sugli
    store solo quando cambia il codice nativo (nuove librerie native, nuovi widget, permessi).
 
 I moduli sono dentro l'app e non scaricati come codice esterno a piacere: è il modo in cui funziona

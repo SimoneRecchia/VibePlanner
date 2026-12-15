@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { Owned } from '../core';
 import type { PermissionState } from '../platform/notificationTypes';
@@ -21,22 +21,21 @@ function ServicesRow() {
   const theme = useTheme();
   const now = new Date();
   const hasMore = core.catalogModules().some((d) => !core.isInstalled(d.manifest.id));
+  // Due per riga: tutti i servizi si vedono insieme, senza scorrere di lato.
   const tile = {
-    width: 124,
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
     padding: space.md,
-    gap: 6,
     borderRadius: radius.md,
     backgroundColor: theme.colors.card,
     borderWidth: 1,
     borderColor: theme.colors.border,
   } as const;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -space.lg, flexGrow: 0 }}
-      contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm }}
-    >
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {core.installedModules().map((def) => {
         const { id, icon, color } = def.manifest;
         const summary = core.summaryOf(id, now);
@@ -48,17 +47,19 @@ function ServicesRow() {
             accessibilityRole="button"
             style={({ pressed }) => [tile, pressed ? { opacity: 0.7 } : null]}
           >
-            <IconTile icon={icon} color={color} size={34} />
-            <Txt variant="h3" numberOfLines={1}>
-              {core.moduleName(id)}
-            </Txt>
-            <Txt
-              variant="small"
-              numberOfLines={1}
-              color={summary?.tone && summary.tone !== 'normal' ? toneColor(theme, summary.tone) : theme.colors.muted}
-            >
-              {summary?.text ?? ' '}
-            </Txt>
+            <IconTile icon={icon} color={color} size={36} />
+            <View style={{ flex: 1 }}>
+              <Txt variant="h3" numberOfLines={1}>
+                {core.moduleName(id)}
+              </Txt>
+              <Txt
+                variant="small"
+                numberOfLines={1}
+                color={summary?.tone && summary.tone !== 'normal' ? toneColor(theme, summary.tone) : theme.colors.muted}
+              >
+                {summary?.text ?? ' '}
+              </Txt>
+            </View>
           </Pressable>
         );
       })}
@@ -69,13 +70,13 @@ function ServicesRow() {
           accessibilityRole="button"
           style={({ pressed }) => [tile, { borderStyle: 'dashed', backgroundColor: 'transparent' }, pressed ? { opacity: 0.7 } : null]}
         >
-          <IconTile icon="add" color={theme.colors.muted} size={34} />
-          <Txt variant="h3" muted numberOfLines={2}>
+          <IconTile icon="add" color={theme.colors.muted} size={36} />
+          <Txt variant="h3" muted numberOfLines={1} style={{ flex: 1 }}>
             {t('today.addModule')}
           </Txt>
         </Pressable>
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -316,8 +317,9 @@ export function TodayScreen() {
           </>
         )}
 
-        {suggestions.map((s) => (
-          <Card key={s.moduleId}>
+        {/* Un suggerimento alla volta, e si può dire di no. */}
+        {suggestions.slice(0, 1).map((s) => (
+          <Card key={s.moduleId} testID={`suggestion-${s.moduleId}`}>
             <Row gap={space.md}>
               <Icon name="extension-puzzle-outline" size={24} color={theme.colors.primary} />
               <View style={{ flex: 1 }}>
@@ -327,7 +329,10 @@ export function TodayScreen() {
                 </Txt>
               </View>
             </Row>
-            <Button label={t('modules.install')} small variant="secondary" onPress={() => core.install(s.moduleId)} testID={`suggest-${s.moduleId}`} />
+            <Row>
+              <Button label={t('modules.install')} small variant="secondary" onPress={() => core.install(s.moduleId)} testID={`suggest-${s.moduleId}`} />
+              <Button label={t('today.notNow')} small variant="ghost" onPress={() => core.dismissSuggestion(s.moduleId)} testID={`suggest-no-${s.moduleId}`} />
+            </Row>
           </Card>
         ))}
 

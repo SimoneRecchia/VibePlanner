@@ -59,7 +59,7 @@ function buildCalendar(ctx: ModuleContext, api: TasksApi, from: Date, to: Date):
       events.push({ id: `plan:${task.id}`, title: task.title, subtitle: ctx.t('calendar.planned'), at: task.planned, icon: 'time-outline', onPress: open });
     }
     const { latestStart } = scoreTask(task, now, api.focusMin());
-    if (latestStart && task.due && latestStart < task.due && latestStart >= toDateKey(now)) {
+    if (latestStart && task.due && latestStart < task.due && latestStart >= toDateKey(now) && (!task.start || latestStart >= task.start)) {
       const at = fromDateKey(latestStart).getTime();
       if (inRange(at)) {
         events.push({

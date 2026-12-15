@@ -104,7 +104,9 @@ export function forecast(
 ): Forecast {
   const stock = currentStock(med, logs, now, mode);
   const rate = dailyRate(med.schedule);
-  const packUnits = med.packageSize ?? Math.max(med.stock, stock);
+  // Senza sapere quanto contiene una confezione si ragiona su una da circa tre settimane:
+  // altrimenti chi parte con poche unità verrebbe avvisato solo il giorno prima.
+  const packUnits = med.packageSize ?? Math.max(med.stock, stock, rate * 20);
   const auto = autoLeadDays({ rate, packUnits, supply: med.supply, shortage: opts.shortage });
   const leadDays = med.leadDays ?? auto;
   const base: Forecast = { stock, leadDays, autoLead: med.leadDays === undefined, status: 'ok' };

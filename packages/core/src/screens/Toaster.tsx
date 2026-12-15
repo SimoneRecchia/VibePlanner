@@ -22,7 +22,7 @@ export function Toaster() {
 
   if (!toast) return null;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 76, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 136, alignItems: 'center' }}>
       <View
         testID="toast"
         style={{
